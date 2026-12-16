@@ -190,12 +190,12 @@
       : 'Continue reading ' + escapeHtml(title);
     var subCopy = variant === 'editorial'
       ? (price
-          ? 'This article costs $' + escapeHtml(price) + ' to unlock. Pay once — no subscription.'
+          ? 'This article costs ' + escapeHtml(price) + ' USDC to unlock. Pay once — no subscription.'
           : 'This article is reader-supported. Pay once to continue reading.')
-      : ((price ? 'Unlock for $' + escapeHtml(price) + ' · ' : '') + 'Pay once · no subscription');
+      : ((price ? 'Unlock for ' + escapeHtml(price) + ' USDC · ' : '') + 'Pay once · no subscription');
     var btnCopy = variant === 'editorial'
-      ? (price ? 'Continue reading — $' + escapeHtml(price) : 'Continue reading')
-      : (price ? '🔓 Unlock for $' + escapeHtml(price) : '🔓 Unlock article');
+      ? (price ? 'Continue reading — ' + escapeHtml(price) + ' USDC' : 'Continue reading')
+      : (price ? '🔓 Unlock for ' + escapeHtml(price) + ' USDC' : '🔓 Unlock article');
 
     host.innerHTML = ''
       + (variant === 'editorial' && publication
@@ -205,8 +205,8 @@
       + '<p class="pico-paywall__sub">' + subCopy + '</p>'
       + '<button class="pico-paywall__btn" type="button">' + btnCopy + '</button>'
       + '<div class="pico-paywall__error" hidden></div>'
-      + '<p class="pico-paywall__powered">Powered by <a href="' + ORIGIN + '/publishers" target="_blank" rel="noopener">Pico</a> · Secure micropayments</p>'
-      + '<p class="pico-paywall__protocol">Settled via x402 protocol on Base</p>';
+      + '<p class="pico-paywall__powered">Powered by <a href="' + ORIGIN + '/publishers" target="_blank" rel="noopener">Pico</a></p>'
+      + '<p class="pico-paywall__protocol">Paid in USDC</p>';
 
     var btn = host.querySelector('button');
     var errEl = host.querySelector('.pico-paywall__error');
@@ -239,7 +239,7 @@
       );
 
       if (!popup) {
-        window.location.href = ORIGIN + '/p/' + encodeURIComponent(linkId);
+        window.location.href = ORIGIN + '/p/' + encodeURIComponent(linkId) + '?embed=1';
         return;
       }
 
@@ -248,7 +248,7 @@
           clearInterval(pollClosed);
           if (secure || !hasUnlocked(linkId)) {
             btn.disabled = false;
-            btn.textContent = price ? '🔓 Unlock for $' + price : '🔓 Unlock article';
+            btn.innerHTML = btnCopy;
           }
         }
       }, 600);

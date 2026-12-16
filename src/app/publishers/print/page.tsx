@@ -5,7 +5,7 @@ import RevenueCalculator from '@/components/RevenueCalculator';
 export const metadata = {
   title: 'Pico for Newsrooms — Per-article payments for journalism',
   description:
-    'A reader-supported paywall built on x402, the internet\'s payment standard. Sell single articles. Keep 95%. Settle instantly. No subscription wall, no chargebacks.',
+    'Sell single articles in USDC. Keep 95%. Readers pay your wallet directly, and AI agents can pay through x402.',
 };
 
 const EMBED_SNIPPET = `<!-- One block where you want the paywall -->
@@ -102,7 +102,7 @@ export default function PrintPublishersPage() {
             maxWidth: '600px',
           }}
         >
-          Pico is a reader-supported micropayment paywall for journalism. Readers pay <b style={{ color: editorialInk }}>20p or 50p to read one article</b> — no subscription, no sign-up, no chargebacks. You keep 95% of every payment, settled in seconds.
+          Pico lets readers pay <b style={{ color: editorialInk }}>0.20 or 0.50 USDC to read one article</b>, with no subscription. USDC is a digital dollar. You keep 95% of each reader sale, paid straight to your own wallet.
         </p>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
           <a
@@ -158,16 +158,16 @@ export default function PrintPublishersPage() {
           }}
         >
           <Column
-            heading="The subscription wall is broken."
-            body="Ninety-nine percent of your readers will never become subscribers. They are not the enemy. They are revenue you have decided to refuse."
+            heading="Not every reader wants a subscription."
+            body="Most readers never subscribe. Some of them would still pay for the one story they came for."
           />
           <Column
-            heading="Stripe cannot do 20p."
-            body="Card processor minimums mean a 50p charge loses you 42% to fees, if it clears at all. Micropayments require different rails."
+            heading="Cards cannot do 0.20."
+            body="Stripe&apos;s minimum charge is $0.50, and a $0.30 fixed fee takes most of it. Small prices need a different way to pay."
           />
           <Column
-            heading="x402 is those rails."
-            body="An open protocol pioneered by Coinbase and Cloudflare, x402 settles single-article payments in USDC on Base for less than a tenth of a penny in fees."
+            heading="Software can pay too."
+            body="Pico supports x402, an open payment protocol. An AI agent with a wallet can see the price and buy the article by itself."
           />
         </div>
       </section>
@@ -242,7 +242,7 @@ export default function PrintPublishersPage() {
               margin: '0 0 1.25rem',
             }}
           >
-            This article costs 20p to unlock. Pay once — no subscription, no sign-up. Continue reading in under five seconds.
+            This article costs 0.20 USDC to unlock. Pay once, with no subscription.
           </p>
           <span
             style={{
@@ -256,7 +256,7 @@ export default function PrintPublishersPage() {
               borderRadius: '2px',
             }}
           >
-            Continue reading — £0.20
+            Continue reading — 0.20 USDC
           </span>
           <p
             style={{
@@ -267,7 +267,7 @@ export default function PrintPublishersPage() {
               marginBottom: 0,
             }}
           >
-            Powered by Pico · Settled via x402 protocol on Base
+            Powered by Pico · Paid in USDC
           </p>
         </div>
         <p style={{ fontSize: '0.8rem', color: editorialMuted, marginTop: '0.5rem' }}>
@@ -287,10 +287,10 @@ export default function PrintPublishersPage() {
             color: editorialInk,
           }}
         >
-          Two snippets. Total install time: under five minutes.
+          Two snippets to paste.
         </h2>
         <p style={{ fontSize: '1rem', lineHeight: 1.55, color: editorialMuted, marginBottom: '1.25rem' }}>
-          The same snippet works on WordPress, Ghost, Drupal, and any modern CMS that allows HTML. We&apos;ll personally help you install it on the first article.
+          It works on WordPress, Ghost, Drupal and other systems that allow custom HTML and scripts. On Substack, use a Pico paywall card instead. We&apos;ll help you install it on your first article.
         </p>
         <pre
           style={{
@@ -309,56 +309,14 @@ export default function PrintPublishersPage() {
         </pre>
       </section>
 
-      {/* Comparison table — newsroom-specific */}
-      <section style={{ marginBottom: '3rem' }}>
-        <Eyebrow>The numbers</Eyebrow>
-        <h2
-          style={{
-            fontFamily: 'Georgia, serif',
-            fontSize: '1.75rem',
-            fontWeight: 700,
-            margin: '0 0 1rem',
-            color: editorialInk,
-          }}
-        >
-          What 100,000 monthly readers actually look like.
-        </h2>
-        <div
-          style={{
-            background: '#fff',
-            border: `1px solid #d1d5db`,
-            padding: '1.5rem',
-            borderRadius: '2px',
-          }}
-        >
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
-            <thead>
-              <tr style={{ color: editorialMuted, fontSize: '0.7rem', letterSpacing: '0.05em', textTransform: 'uppercase', fontFamily: '-apple-system, sans-serif' }}>
-                <th style={{ textAlign: 'left', padding: '0.6rem 0', fontWeight: 600 }}>Model</th>
-                <th style={{ textAlign: 'right', padding: '0.6rem 0', fontWeight: 600 }}>Reader conversion</th>
-                <th style={{ textAlign: 'right', padding: '0.6rem 0', fontWeight: 600 }}>Monthly revenue</th>
-              </tr>
-            </thead>
-            <tbody style={{ color: editorialInk }}>
-              <ComparisonRow plat="£5/mo subscription" conv="1%" rev="£5,000 (gross)" rule={editorialRule} />
-              <ComparisonRow plat="£5/mo + Stripe fees" conv="1%" rev="£4,710 net" rule={editorialRule} />
-              <ComparisonRow plat="Pico per-article (20p, 4 articles)" conv="20%" rev="£16,000 net" highlight rule={editorialRule} />
-            </tbody>
-          </table>
-          <p style={{ fontSize: '0.75rem', color: editorialMuted, marginTop: '0.75rem', lineHeight: 1.5 }}>
-            Per-article micropayments convert 20× more readers because there is no commitment. They keep paying because each individual decision is trivial. The model has been a holy grail for newspapers since 1996. x402 is what finally makes it economically viable.
-          </p>
-        </div>
-      </section>
-
       {/* Revenue opportunity — the main calculator for newsroom audience */}
       <section style={{ marginBottom: '3rem' }}>
         <Eyebrow>The opportunity</Eyebrow>
         <h2 style={{ fontFamily: 'Georgia, serif', fontSize: '1.75rem', fontWeight: 700, margin: '0 0 1rem', color: editorialInk }}>
-          What your 99% of non-subscribers are worth.
+          What could single sales add?
         </h2>
         <p style={{ fontSize: '1rem', lineHeight: 1.55, color: editorialMuted, marginBottom: '1.25rem', maxWidth: '640px' }}>
-          Plug in your monthly traffic. The calculator estimates how many articles each visitor reads, then compares your current subscription revenue with what Pico would capture at three pay-per-article conversion scenarios.
+          Enter your monthly traffic and a price. The examples show what you would earn if a small share of article reads were bought.
         </p>
         <div style={{ background: editorialInk, padding: '1.25rem', borderRadius: '2px', color: editorialBg }}>
           <RevenueCalculator />
@@ -369,7 +327,7 @@ export default function PrintPublishersPage() {
       <section style={{ marginBottom: '3rem' }}>
         <Eyebrow>Per-unlock economics</Eyebrow>
         <h2 style={{ fontFamily: 'Georgia, serif', fontSize: '1.75rem', fontWeight: 700, margin: '0 0 1rem', color: editorialInk }}>
-          What 20p × your readership pays you per month.
+          What you keep from each sale.
         </h2>
         <div style={{ background: editorialInk, padding: '1.25rem', borderRadius: '2px', color: editorialBg }}>
           <FeeCalculator />
@@ -397,10 +355,10 @@ export default function PrintPublishersPage() {
             maxWidth: '640px',
           }}
         >
-          We&apos;re running pilots with five newsrooms in Q3.
+          We&apos;re looking for our first five newsrooms.
         </h2>
         <p style={{ fontSize: '1rem', lineHeight: 1.55, color: '#d4d4d8', marginBottom: '1.5rem', maxWidth: '600px' }}>
-          Zero Pico fee for the first three months. Free integration call. Direct line to the founder for the first week. We&apos;re looking for one local UK title, one specialist trade publication, and three independent journalists or Substacks with at least 1,000 readers.
+          Free setup call, help with your first three articles, and a direct line to the founder. No setup cost and no monthly fee. We would like to work with local titles, specialist publications and independent journalists.
         </p>
         <a
           href="mailto:newsrooms@picomicropay.nl?subject=Pilot%20interest%20%E2%80%94%20%5Bpublication%5D&body=Publication%3A%20%5B%5D%0AAudience%20size%3A%20%5B%5D%0ACurrent%20monetisation%3A%20%5B%5D%0AWhy%20Pico%3A%20%5B%5D"
@@ -480,15 +438,5 @@ function Column({ heading, body }: { heading: string; body: string }) {
         {body}
       </p>
     </div>
-  );
-}
-
-function ComparisonRow({ plat, conv, rev, highlight, rule }: { plat: string; conv: string; rev: string; highlight?: boolean; rule: string }) {
-  return (
-    <tr style={{ borderTop: `1px solid ${rule}` }}>
-      <td style={{ padding: '0.75rem 0', fontWeight: highlight ? 700 : 400 }}>{plat}</td>
-      <td style={{ padding: '0.75rem 0', textAlign: 'right' }}>{conv}</td>
-      <td style={{ padding: '0.75rem 0', textAlign: 'right', fontWeight: highlight ? 700 : 600 }}>{rev}</td>
-    </tr>
   );
 }

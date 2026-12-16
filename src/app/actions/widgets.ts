@@ -1,10 +1,11 @@
 'use server';
 
-import { sql, eq } from 'drizzle-orm';
+import { sql, eq, max } from 'drizzle-orm';
 import { db } from '@/db';
 import { picoLinks, payments, widgetViews, users } from '@/db/schema';
 import { auth } from '@/auth';
 import { isAdmin } from '@/lib/roles';
+import { identifyVisitor } from '@/lib/visitors';
 
 /**
  * Widget-flavoured data helpers.
@@ -87,8 +88,17 @@ export async function getAllWidgetStatsForAdmin(): Promise<{ success: boolean; w
 }
 
 async function buildWidgetStat(link: { id: string; title: string; price: string; type: string | null; creatorId: string }): Promise<WidgetStat> {
-  const [viewAgg, paymentAgg, latestView, topRef] = await Promise.all([
-    db.select({ count: sql<number>`COUNT(*)::int` }).from(widgetViews).where(eq(widgetViews.linkId, link.id)),
+  const [visits, paymentAgg] = await Promise.all([
+    db
+      .select({
+        userAgent: widgetViews.userAgent,
+        referrer: widgetViews.referrer,
+        count: sql<number>`COUNT(*)::int`,
+        latest: max(widgetViews.createdAt),
+      })
+      .from(widgetViews)
+      .where(eq(widgetViews.linkId, link.id))
+      .groupBy(widgetViews.userAgent, widgetViews.referrer),
     db
       .select({
         count: sql<number>`COUNT(*)::int`,
@@ -96,27 +106,17 @@ async function buildWidgetStat(link: { id: string; title: string; price: string;
       })
       .from(payments)
       .where(eq(payments.linkId, link.id)),
-    db
-      .select({ createdAt: widgetViews.createdAt })
-      .from(widgetViews)
-      .where(eq(widgetViews.linkId, link.id))
-      .orderBy(sql`${widgetViews.createdAt} DESC`)
-      .limit(1),
-    db
-      .select({
-        referrer: widgetViews.referrer,
-        count: sql<number>`COUNT(*)::int`,
-      })
-      .from(widgetViews)
-      .where(sql`${widgetViews.linkId} = ${link.id} AND ${widgetViews.referrer} IS NOT NULL`)
-      .groupBy(widgetViews.referrer)
-      .orderBy(sql`COUNT(*) DESC`)
-      .limit(1),
   ]);
 
-  const views = Number(viewAgg[0]?.count || 0);
+  // Readers only. Monitoring bots call the paywall all day, which would
+  // hide a broken embed and push conversion to zero.
+  const readerVisits = visits
+    .filter((v) => identifyVisitor(v.userAgent, v.referrer).kind === 'reader')
+    .sort((a, b) => b.count - a.count);
+  const views = readerVisits.reduce((sum, v) => sum + v.count, 0);
   const conversions = Number(paymentAgg[0]?.count || 0);
-  const lastView = latestView[0]?.createdAt ?? null;
+  const lastView = readerVisits.reduce<Date | null>(
+    (latest, v) => (v.latest && (!latest || v.latest > latest) ? v.latest : latest), null);
 
   let status: WidgetStat['status'] = 'idle';
   if (lastView) {
@@ -133,7 +133,7 @@ async function buildWidgetStat(link: { id: string; title: string; price: string;
     conversionRate: views > 0 ? conversions / views : 0,
     grossRevenue: paymentAgg[0]?.total || '0.00',
     lastViewAt: lastView ? lastView.toISOString() : null,
-    topReferrer: topRef[0]?.referrer ?? null,
+    topReferrer: readerVisits[0]?.referrer ?? null,
     status,
   };
 }

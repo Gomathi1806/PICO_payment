@@ -77,7 +77,7 @@ export default function EmbedIntegrationPage(props: { params: Promise<{ id: stri
             {link.title}
           </h1>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-            ${link.price} · {link.type || 'Article'}
+            {link.price} USDC · {link.type || 'Article'}
           </div>
         </div>
       </header>

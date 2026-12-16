@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import SubstackCard from './SubstackCard';
 
 interface Link {
   id: string;
@@ -119,25 +120,31 @@ export default function EmbedTester({ link }: { link: Link }) {
           <PlatformTab active={platform === 'substack'} onClick={() => setPlatform('substack')}>Substack</PlatformTab>
         </div>
 
-        <PlatformInstructions platform={platform} />
+        {platform === 'substack' ? (
+          <SubstackCard linkId={link.id} title={link.title} price={link.price} origin={origin || 'https://picomicropay.nl'} />
+        ) : (
+          <>
+            <PlatformInstructions platform={platform} />
 
-        <pre style={{
-          background: 'rgba(0,0,0,0.5)',
-          border: '1px solid var(--card-border)',
-          borderRadius: '10px',
-          padding: '1rem 1.1rem',
-          fontSize: '0.72rem',
-          lineHeight: 1.55,
-          color: '#e7e7ea',
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-          overflowX: 'auto',
-          margin: '0.85rem 0 0.6rem',
-        }}>
+            <pre style={{
+              background: 'rgba(0,0,0,0.5)',
+              border: '1px solid var(--card-border)',
+              borderRadius: '10px',
+              padding: '1rem 1.1rem',
+              fontSize: '0.72rem',
+              lineHeight: 1.55,
+              color: '#e7e7ea',
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+              overflowX: 'auto',
+              margin: '0.85rem 0 0.6rem',
+            }}>
 {snippet}
-        </pre>
-        <button onClick={() => copy(snippet)} className="btn btn-secondary" style={{ fontSize: '0.78rem', padding: '0.5rem 0.9rem' }}>
-          📋 Copy snippet
-        </button>
+            </pre>
+            <button onClick={() => copy(snippet)} className="btn btn-secondary" style={{ fontSize: '0.78rem', padding: '0.5rem 0.9rem' }}>
+              📋 Copy snippet
+            </button>
+          </>
+        )}
       </div>
 
       {/* Standalone test file */}
@@ -253,7 +260,7 @@ function buildStandaloneHtml(p: {
       <p>"They didn't kill us," he said. "We were dying for ten years. The brewery just signed the papers." What killed the pub, John explained, was the slow erosion of community itself — and a parking restriction the council introduced in 2019 that nobody fought against because the meetings were buried in a PDF agenda that nobody read.</p>
       <p>This is the third pub on this street to close in eighteen months. Across the borough, twenty-two have shut since 2020. The pattern is consistent: not financial collapse, but slow strangulation by a thousand small decisions made in rooms that the public stopped attending.</p>
       <p>I went to the council meeting where the 2019 parking change was approved. The room was empty except for a planning officer, three councillors, and me. The motion passed in four minutes. The next morning the Crown lost half its evening trade.</p>
-      <p>This is the story I want to tell more of. It costs me, a freelance reporter, about £180 in time to attend a single council meeting and verify what was said against the planning record. A subscription model never works for this kind of work — readers want one piece, not a relationship.</p>`}
+      <p>This is the story I want to tell more of. It costs me, a freelance reporter, many hours to attend a single council meeting and verify what was said against the planning record. A subscription model never works for this kind of work — readers want one piece, not a relationship.</p>`}
     </div>
 
     ${buildSnippet({ ...p }).split('\n').filter(l => !l.startsWith('<!--')).join('\n    ')}
@@ -313,8 +320,8 @@ function PlatformTab({ active, onClick, children }: { active: boolean; onClick: 
   );
 }
 
-function PlatformInstructions({ platform }: { platform: Platform }) {
-  const steps: Record<Platform, string[]> = {
+function PlatformInstructions({ platform }: { platform: Exclude<Platform, 'substack'> }) {
+  const steps: Record<Exclude<Platform, 'substack'>, string[]> = {
     html: [
       'Paste the <div> wherever you want the paywall to appear (usually after the first 1–2 paragraphs).',
       'Paste the <script> tag once, anywhere on the page (the bottom of <body> is conventional).',
@@ -330,15 +337,9 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
       'Paste the snippet.',
       'For site-wide: Settings → Code injection → Site Footer, paste the <script> tag once.',
     ],
-    substack: [
-      'Substack\'s standard editor blocks <script> tags — embed.js will not run.',
-      'Workaround 1: use Substack\'s Custom Domain feature with a wrapper page that includes the script.',
-      'Workaround 2: link readers to a Pico unlock page directly (picomicropay.nl/p/your-id) from inside your Substack post.',
-      'A native Substack integration is on our roadmap — email hello@picomicropay.nl to be added to the beta.',
-    ],
   };
   return (
-    <ol style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.6, paddingLeft: '1.2rem', marginTop: 0 }}>
+    <ol style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.6, paddingLeft: '1.2rem', marginTop: 0, listStyle: 'decimal' }}>
       {steps[platform].map((s, i) => <li key={i}>{s}</li>)}
     </ol>
   );

@@ -43,7 +43,7 @@ export default function TrustStrip({
         <>
           <div style={line}>⚡ Powered by Coinbase Smart Wallet — no seed phrase, no MetaMask</div>
           <div style={line}>🔐 Authenticate with FaceID or fingerprint</div>
-          <div style={line}>💳 Card &amp; Apple Pay powered by Coinbase Onramp</div>
+          <div style={line}>💳 Add USDC through Coinbase Onramp</div>
         </>
       )}
 

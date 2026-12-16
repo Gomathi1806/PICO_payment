@@ -123,7 +123,7 @@ export default function ArcPayButton({
           ? 'Connecting wallet…'
           : status === 'signing'
             ? 'Sign in your wallet…'
-            : `⚡ Pay $${price} USDC on Arc`}
+            : `⚡ Pay ${price} USDC on Arc`}
       </button>
       <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
         Rabby or MetaMask · one signature, no gas · settled by Circle straight to the creator

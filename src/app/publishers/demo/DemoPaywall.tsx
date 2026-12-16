@@ -32,7 +32,7 @@ export default function DemoPaywall({ gatedParagraphs }: Props) {
             color: '#047857',
           }}
         >
-          ✓ Unlocked for £0.20 · settled via x402 protocol on Base · demo mode
+          ✓ Unlocked for 0.20 USDC · demo, no payment taken
         </div>
         <div style={{ fontSize: '1.1rem', lineHeight: 1.65, color: '#1f2937' }}>
           {gatedParagraphs.map((p, i) => (
@@ -45,8 +45,7 @@ export default function DemoPaywall({ gatedParagraphs }: Props) {
 
   const handleUnlock = () => {
     setOpening(true);
-    // Simulate the popup latency — real flow is ~3s from Apple Pay
-    // confirmation to USDC settlement on Base.
+    // Stand-in for the checkout popup and payment confirmation.
     setTimeout(() => {
       setUnlocked(true);
       setOpening(false);
@@ -98,7 +97,7 @@ export default function DemoPaywall({ gatedParagraphs }: Props) {
           margin: '0 0 1.5rem',
         }}
       >
-        This article costs 20p to unlock. Pay once — no subscription, no sign-up. Continue reading in under five seconds.
+        This article costs 0.20 USDC to unlock. Pay once, with no subscription.
       </p>
       <button
         type="button"
@@ -117,7 +116,7 @@ export default function DemoPaywall({ gatedParagraphs }: Props) {
           opacity: opening ? 0.7 : 1,
         }}
       >
-        {opening ? 'Settling on Base…' : 'Continue reading — £0.20'}
+        {opening ? 'Confirming payment…' : 'Continue reading — 0.20 USDC'}
       </button>
       <p
         style={{
@@ -127,7 +126,7 @@ export default function DemoPaywall({ gatedParagraphs }: Props) {
           margin: '1.1rem 0 0',
         }}
       >
-        Powered by Pico · Settled via x402 protocol on Base
+        Powered by Pico · Paid in USDC
       </p>
       <p
         style={{

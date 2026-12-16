@@ -63,7 +63,6 @@ export default function PublisherDashboard() {
       activeWidgets: widgets.filter((w) => w.status === 'active').length,
       dormantWidgets: widgets.filter((w) => w.status === 'dormant').length,
       idleWidgets: widgets.filter((w) => w.status === 'idle').length,
-      overallConvRate: views > 0 ? conversions / views : 0,
     };
   }, [widgets]);
 
@@ -116,21 +115,30 @@ export default function PublisherDashboard() {
             Monitor each paywall deployed on your site. Conversion funnel, dormancy alerts, embed snippets — per widget.
           </p>
         </div>
-        <Link
-          href="/dashboard/new"
-          className="btn btn-primary"
-          style={{ padding: '0.7rem 1.2rem', fontSize: '0.85rem', borderRadius: '10px', textDecoration: 'none' }}
-        >
-          + Deploy new widget
-        </Link>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Link
+            href="/dashboard/visitors"
+            className="btn btn-secondary"
+            style={{ padding: '0.7rem 1.2rem', fontSize: '0.85rem', borderRadius: '10px', textDecoration: 'none' }}
+          >
+            Visitor report
+          </Link>
+          <Link
+            href="/dashboard/new"
+            className="btn btn-primary"
+            style={{ padding: '0.7rem 1.2rem', fontSize: '0.85rem', borderRadius: '10px', textDecoration: 'none' }}
+          >
+            + Deploy new widget
+          </Link>
+        </div>
       </header>
 
       {/* KPI row */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.85rem', marginBottom: '2rem' }}>
         <Stat label="Active widgets" value={totals.activeWidgets.toString()} sub={`${widgets.length} total`} tone="ok" />
         <Stat label="Dormant" value={totals.dormantWidgets.toString()} sub="no views in 7+ days" tone={totals.dormantWidgets > 0 ? 'warn' : undefined} />
-        <Stat label="Impressions" value={totals.views.toLocaleString('en-GB')} sub="paywall painted" />
-        <Stat label="Unlocks" value={totals.conversions.toLocaleString('en-GB')} sub={`${(totals.overallConvRate * 100).toFixed(1)}% conversion`} />
+        <Stat label="Reader visits" value={totals.views.toLocaleString('en-GB')} sub="bots not counted" />
+        <Stat label="Unlocks" value={totals.conversions.toLocaleString('en-GB')} sub={`${formatConversion(totals.conversions, totals.views)} conversion`} />
         <Stat label="Net revenue" value={`$${totals.netRevenue.toFixed(2)}`} sub="after 5% Pico fee" tone="ok" />
       </section>
 
@@ -147,7 +155,7 @@ export default function PublisherDashboard() {
           display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem',
         }}>
           <span>
-            ⚠️ <b>{totals.dormantWidgets}</b> widget{totals.dormantWidgets === 1 ? ' has' : 's have'} received no impressions in 7+ days. The embed may have been removed from the article, the CMS may have stripped the script, or the article was unpublished.
+            ⚠️ <b>{totals.dormantWidgets}</b> widget{totals.dormantWidgets === 1 ? ' has' : 's have'} had no reader visits in 7+ days. The embed may have been removed from the article, the CMS may have stripped the script, or the article was unpublished.
           </span>
           <button
             type="button"
@@ -190,7 +198,7 @@ export default function PublisherDashboard() {
 
 function WidgetRow({ widget }: { widget: WidgetStat }) {
   const lastSeen = widget.lastViewAt ? timeAgo(new Date(widget.lastViewAt)) : 'never';
-  const convPct = (widget.conversionRate * 100).toFixed(1);
+  const conversion = formatConversion(widget.conversions, widget.views);
 
   return (
     <div style={{
@@ -210,9 +218,9 @@ function WidgetRow({ widget }: { widget: WidgetStat }) {
           <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>${widget.price} · {widget.type || 'Article'}</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.5rem', marginTop: '0.5rem', fontSize: '0.73rem' }}>
-          <Micro label="Impressions" value={widget.views.toLocaleString('en-GB')} />
+          <Micro label="Reader visits" value={widget.views.toLocaleString('en-GB')} />
           <Micro label="Unlocks" value={widget.conversions.toLocaleString('en-GB')} />
-          <Micro label="Conversion" value={`${convPct}%`} />
+          <Micro label="Conversion" value={conversion} />
           <Micro label="Last view" value={lastSeen} />
         </div>
         {widget.topReferrer && (
@@ -296,6 +304,12 @@ function FilterTab({ active, onClick, children }: { active: boolean; onClick: ()
       {children}
     </button>
   );
+}
+
+// Checkout-page visits weren't recorded at first, so older sales can
+// outnumber visits. Show nothing rather than a rate above 100%.
+function formatConversion(sales: number, visits: number): string {
+  return visits === 0 || sales > visits ? '—' : `${((sales / visits) * 100).toFixed(1)}%`;
 }
 
 function timeAgo(date: Date): string {

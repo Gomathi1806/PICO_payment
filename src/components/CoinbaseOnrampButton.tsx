@@ -168,7 +168,7 @@ export default function CoinbaseOnrampButton({
           ? 'Confirm in wallet…'
           : busy
             ? 'Opening Coinbase…'
-            : '🅲 Pay with Coinbase — Apple Pay / Card'}
+            : '🅲 Add USDC with Coinbase'}
       </button>
       {error && (
         <div style={{

@@ -5,7 +5,7 @@ import RevenueCalculator from '@/components/RevenueCalculator';
 export const metadata = {
   title: 'Pico for Publishers — Per-article micropayments for newsletters and journalism',
   description:
-    'Charge £0.20–£5 per article. Keep 95%. Get paid instantly in your wallet. The micropayment paywall that works where Stripe cannot.',
+    'Sell single articles from 0.20 USDC. Keep 95%. Readers and AI agents pay once, and the money goes straight to your wallet.',
 };
 
 const EMBED_SNIPPET = `<!-- Place where you want the paywall -->
@@ -41,10 +41,10 @@ export default function PublishersPage() {
           BUILT ON x402 · THE INTERNET&apos;S PAYMENT STANDARD
         </div>
         <h1 className="text-gradient" style={{ fontSize: '2.4rem', fontWeight: 800, lineHeight: 1.1, marginBottom: '1rem' }}>
-          Sell your content for 20p. Keep 95%.
+          Sell one article for 0.20 USDC. Keep 95%.
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '1rem', maxWidth: '580px', margin: '0 auto 2rem', lineHeight: 1.5 }}>
-          The micropayment tool for writers, podcasters, and creators — sell single articles, prompts, or exclusive posts from <b style={{ color: 'white' }}>£0.20–£5</b> via Apple Pay or card. No subscription. No signup. Built on <b style={{ color: 'white' }}>x402</b>, the open HTTP payment protocol from Coinbase.
+          For newsletters, newsrooms and independent writers. Readers pay once in <b style={{ color: 'white' }}>USDC, a digital dollar</b>, with no subscription. AI agents can pay too, through <b style={{ color: 'white' }}>x402</b>, an open payment protocol.
         </p>
         <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
           <Link href="/signup"
@@ -67,10 +67,10 @@ export default function PublishersPage() {
           🤖 AGENT-READY PAYWALL
         </div>
         <h3 style={{ fontSize: '1.05rem', marginBottom: '0.6rem' }}>
-          The first paywall AI agents can actually pay
+          A paywall AI agents can pay
         </h3>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.55, margin: 0 }}>
-          Stripe, Patreon, and Substack paywalls require a human to fill in a form. Pico speaks <b style={{ color: 'white' }}>HTTP 402 Payment Required</b> — the open standard backed by Coinbase, Cloudflare, AWS, and Stripe. That means <b style={{ color: 'white' }}>AI research agents, RSS readers, and machine-to-machine clients</b> can pay for your content automatically. As agentic browsing becomes the default, x402 paywalls earn revenue that subscription walls turn away.
+          Most paywalls need a person to fill in a form. Pico also answers software with <b style={{ color: 'white' }}>HTTP 402 Payment Required</b>: the price, and how to pay it. An agent with an x402 wallet can buy the article by itself. Pico takes no fee on x402 payments, and your visitor report shows which AI companies are already visiting your paywalls.
         </p>
       </section>
 
@@ -81,63 +81,62 @@ export default function PublishersPage() {
         border: '1px solid rgba(16,185,129,0.25)',
       }}>
         <div style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', color: 'var(--success)', marginBottom: '0.5rem' }}>
-          🎁 FOUNDING PUBLISHER OFFER
+          🤝 FOUNDING PUBLISHERS
         </div>
-        <h2 style={{ fontSize: '1.4rem', marginBottom: '0.75rem' }}>0% Pico fee for the first 3 months</h2>
+        <h2 style={{ fontSize: '1.4rem', marginBottom: '0.75rem' }}>We set it up with you</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '1.25rem' }}>
-          We&apos;re onboarding our first 10 publishers personally. You get the standard 95% revenue share <b style={{ color: 'white' }}>plus</b> the platform fee waived for 3 months, plus a 30-minute integration call where we set up the embed for you on your WordPress / Ghost / Substack / Beehiiv / Webflow site.
+          We&apos;re onboarding our first 10 publishers personally. There is no setup cost and no monthly fee: Pico takes 5% of reader sales under 10 USDC, and less above that.
         </p>
         <ul style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.7, paddingLeft: '1.25rem', marginBottom: 0 }}>
-          <li>0% Pico platform fee for 90 days (normally 5% under £10)</li>
-          <li>Free 30-min Zoom integration call</li>
-          <li>Custom embed code with your colours / branding</li>
-          <li>Direct WhatsApp/email support for the first week</li>
-          <li>Featured as a launch partner when we go public</li>
+          <li>Free 30-minute setup call</li>
+          <li>Help putting your first three articles on sale</li>
+          <li>Direct email support from the founder</li>
+          <li>A report of the AI crawlers and readers visiting your paywalls</li>
         </ul>
       </section>
 
       {/* Why */}
       <section style={{ marginBottom: '3rem' }}>
-        <h2 style={{ fontSize: '1.3rem', marginBottom: '1.25rem' }}>Why Pico beats subscriptions for the £0.20–£5 tier</h2>
+        <h2 style={{ fontSize: '1.3rem', marginBottom: '1.25rem' }}>Why sell single articles</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
           <FeatureCard
             icon="💸"
-            title="Stripe loses 42% on £0.50"
-            body="Pico loses 5%. You actually keep what your readers pay."
+            title="Small prices work"
+            body="A $0.30 fixed card fee takes most of a $0.50 sale. Pico takes 5%."
           />
           <FeatureCard
             icon="⚡"
-            title="Paid in 30 seconds"
-            body="Stripe holds for 7 days. USDC hits your wallet instantly."
+            title="Paid directly"
+            body="The reader pays your wallet. Pico never holds your money."
           />
           <FeatureCard
             icon="🛡️"
             title="Zero chargebacks"
-            body="Blockchain payments are final. No £15 dispute fees, ever."
+            body="USDC payments are final, so there are no card disputes or dispute fees."
           />
           <FeatureCard
             icon="🌍"
             title="Global by default"
-            body="No cross-border fees, no FX markup. Same price worldwide."
+            body="One price in USDC for every country."
           />
           <FeatureCard
             icon="🪪"
-            title="No reader signup"
-            body="Apple Pay / card → FaceID. The word ‘crypto’ never appears."
+            title="No Pico account for readers"
+            body="They pay USDC from a wallet opened with FaceID or a fingerprint."
           />
           <FeatureCard
             icon="📈"
-            title="Free-tier monetisation"
-            body="Convert the 99% of readers who&#39;d never subscribe."
+            title="Alongside subscriptions"
+            body="An option for readers who want one story, not a membership."
           />
         </div>
       </section>
 
       {/* How it works */}
       <section id="how" style={{ marginBottom: '3rem' }}>
-        <h2 style={{ fontSize: '1.3rem', marginBottom: '1.25rem' }}>How it works — 3 lines of HTML</h2>
+        <h2 style={{ fontSize: '1.3rem', marginBottom: '1.25rem' }}>How it works</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.25rem', lineHeight: 1.5 }}>
-          Drop the embed into any article. It shows a preview, blurs the rest, and reveals the full content when the reader pays. Remembers unlocks per device so readers never pay twice.
+          Publish only the free preview on your site. Pico keeps the paid text and sends it to your page after the reader pays. It stays open on that device.
         </p>
         <pre style={{
           background: 'rgba(0,0,0,0.4)', border: '1px solid var(--card-border)', borderRadius: '12px',
@@ -147,16 +146,32 @@ export default function PublishersPage() {
 {EMBED_SNIPPET}
         </pre>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', marginTop: '1.25rem' }}>
-          <StepCard num="1" title="Create a link" body="Sign up, set the price (e.g. £0.50), get a link ID." />
-          <StepCard num="2" title="Paste the embed" body="Two lines in your CMS. Works on WordPress, Ghost, Substack, Webflow." />
-          <StepCard num="3" title="Reader unlocks" body="Apple Pay → instant unlock. They never see the paywall again." />
-          <StepCard num="4" title="You get paid" body="USDC hits your wallet in 30 seconds. Withdraw to bank when ready." />
+          <StepCard num="1" title="Create a link" body="Sign up, paste the paid text and set a price, such as 0.50 USDC." />
+          <StepCard num="2" title="Paste the embed" body="For WordPress, Ghost, Webflow and other sites that allow custom HTML. On Substack, use a paywall card." />
+          <StepCard num="3" title="Reader unlocks" body="They pay in USDC and the rest of the article opens." />
+          <StepCard num="4" title="You get paid" body="USDC goes straight to your wallet. Cash out through an exchange such as Coinbase." />
         </div>
+      </section>
+
+      {/* Substack */}
+      <section className="glass" style={{ padding: '1.5rem 1.75rem', marginBottom: '3rem' }}>
+        <h2 style={{ fontSize: '1.3rem', marginBottom: '0.6rem' }}>Writing on Substack?</h2>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.55, marginBottom: '1.25rem' }}>
+          Substack doesn&apos;t run outside scripts, so Pico makes a paywall card with your title and price. Add it to your post as a linked image, with a button below. Readers tap it, pay, and read the rest on Pico.
+        </p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/publishers/opengraph-image"
+          alt="Example paywall card: an article title, its price in USDC and a Read the full article button"
+          width={1200}
+          height={630}
+          style={{ width: '100%', height: 'auto', borderRadius: '12px', border: '1px solid var(--card-border)' }}
+        />
       </section>
 
       {/* Revenue opportunity calculator — the bigger of the two */}
       <section style={{ marginBottom: '3rem' }}>
-        <h2 style={{ fontSize: '1.3rem', marginBottom: '1rem' }}>How much revenue is your free tier worth?</h2>
+        <h2 style={{ fontSize: '1.3rem', marginBottom: '1rem' }}>What could single sales add?</h2>
         <RevenueCalculator />
       </section>
 
@@ -168,7 +183,7 @@ export default function PublishersPage() {
 
       {/* What you get */}
       <section style={{ marginBottom: '3rem' }}>
-        <h2 style={{ fontSize: '1.3rem', marginBottom: '1.25rem' }}>What a £1 article actually pays you</h2>
+        <h2 style={{ fontSize: '1.3rem', marginBottom: '1.25rem' }}>What a 1.00 USDC article pays you</h2>
         <div className="glass" style={{ padding: '1.5rem' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
             <thead>
@@ -179,15 +194,14 @@ export default function PublishersPage() {
               </tr>
             </thead>
             <tbody>
-              <CompareRow plat="Stripe (UK card)" pays="£1.00" keep="£0.79" />
-              <CompareRow plat="PayPal" pays="£1.00" keep="£0.67" />
-              <CompareRow plat="Gumroad (10% + Stripe)" pays="£1.00" keep="£0.61" />
-              <CompareRow plat="Patreon" pays="£1.00" keep="£0.59" />
-              <CompareRow plat="Pico" pays="£1.00" keep="£0.95" highlight />
+              <CompareRow plat="Gumroad (10% + $0.50)" pays="1.00" keep="0.40" />
+              <CompareRow plat="Stripe US card (2.9% + $0.30)" pays="1.00" keep="0.67" />
+              <CompareRow plat="Pico, reader sale (5%)" pays="1.00" keep="0.95" highlight />
+              <CompareRow plat="Pico, x402 sale (no fee)" pays="1.00" keep="1.00" highlight />
             </tbody>
           </table>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.75rem', lineHeight: 1.4 }}>
-            Stripe physically rejects most charges under £2. Pico has no minimum — you can sell single posts at £0.20 if you want.
+            US dollars, with 1 USDC counted as $1. Stripe&apos;s minimum charge is $0.50. Other platforms&apos; fees vary by country and can change.
           </p>
         </div>
       </section>
@@ -197,19 +211,19 @@ export default function PublishersPage() {
         <h2 style={{ fontSize: '1.3rem', marginBottom: '1.25rem' }}>Questions publishers actually ask</h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <Faq q="Do my readers need a crypto wallet or an account?"
-               a="No. Readers tap Pay, do FaceID/passkey, and pay with Apple Pay or card. We use Coinbase Smart Wallet under the hood — readers never see seed phrases or the word ‘crypto’." />
+               a="They don&#39;t need a Pico account. They do need USDC in a wallet. Pico opens a Coinbase Smart Wallet with FaceID or a fingerprint, with no seed phrase to write down. First-time buyers have to add USDC before they can pay, so today this suits readers who are comfortable with that step." />
           <Faq q="What happens if Pico goes bust?"
-               a="Your earnings are on-chain in a wallet only you control. Even if we disappear, your USDC and your reader base exist independently. You&#39;re never locked in." />
+               a="Money already paid to you is in your own wallet, so it isn&#39;t affected. Keep your own copy of your articles, as the paywall would stop working." />
           <Faq q="How fast do I get paid?"
-               a="Instantly. USDC settles to your wallet in 3 seconds. To convert USDC → GBP into your bank, the manual flow takes ~30 minutes via Coinbase. We&#39;re launching one-click bank cashout via Transak (0.99% fee, ~1 hour) once our production approval comes through." />
+               a="The reader&#39;s payment goes to your wallet, usually within seconds. To get money in your bank, sell the USDC on an exchange such as Coinbase. The exchange sets its own fees and timing." />
           <Faq q="What about chargebacks?"
-               a="None. Blockchain payments are final. You&#39;ll never pay a £15 dispute fee again." />
+               a="USDC payments can&#39;t be reversed by a card company. If you want to refund a reader, you send it yourself." />
           <Faq q="Does it work on WordPress / Ghost / Substack?"
-               a="Yes — anywhere you can paste HTML. WordPress is one custom HTML block. Ghost is one code injection. Substack is more limited (their editor blocks scripts) but works in custom domain Ghost-style sites and their email-only newsletter sponsorships." />
-          <Faq q="Is this legal in the UK?"
-               a="Yes. Pico is a non-custodial software platform. The regulated bits — fiat onramp, KYC, sanctions — are handled by Transak (FCA #928910). You&#39;re selling digital content, we&#39;re a payment integration, your readers pay a regulated processor. Standard fintech architecture." />
+               a="WordPress: paste it in a Custom HTML block, if your plan allows scripts. Ghost: use an HTML card. Substack blocks scripts, so Pico gives you a paywall card: an image and a button to add to your post. Readers pay and read the rest on Pico. Check Substack&#39;s terms before selling outside it." />
+          <Faq q="What about rules and regulation?"
+               a="Pico is software and never holds your money: readers pay your wallet directly. Rules on accepting and cashing out USDC depend on your country, so check with your accountant or adviser." />
           <Faq q="What about VAT?"
-               a="Same as Stripe — you&#39;re responsible for VAT on your sales if you&#39;re VAT-registered. We don&#39;t change your tax obligations; we&#39;re a payment rail." />
+               a="You are the seller, so VAT and other taxes on your sales are your responsibility. Pico doesn&#39;t collect or file them." />
         </div>
       </section>
 
@@ -217,7 +231,7 @@ export default function PublishersPage() {
       <section className="glass" style={{ padding: '2rem', textAlign: 'center' }}>
         <h2 style={{ fontSize: '1.4rem', marginBottom: '0.5rem' }}>Be a founding publisher</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem', maxWidth: '480px', margin: '0 auto 1.5rem', lineHeight: 1.5 }}>
-          We&apos;re hand-onboarding our first 10 publishers. Tell us about your newsletter / publication and we&apos;ll get you live this week with zero fee for the first 3 months.
+          We&apos;re hand-onboarding our first 10 publishers. Tell us about your publication and we&apos;ll help you put your first articles on sale.
         </p>
         <a href="mailto:hello@picomicropay.nl?subject=Pico%20founding%20publisher%20%E2%80%94%20%5Byour%20publication%5D&body=Hi%2C%0A%0AI%20publish%20%5Bname%5D%20with%20%5BX%5D%20readers%2C%20mostly%20about%20%5Btopic%5D.%20My%20current%20paywall%2Fmonetisation%20is%20%5BStripe%2FPatreon%2FNone%5D.%20I%27d%20like%20to%20try%20Pico%20for%20%5Buse%20case%5D.%0A%0ASite%3A%20%5Burl%5D%0AAvailable%3A%20%5Bdates%2Ftimes%5D%0A%0AThanks!"
            className="btn btn-primary" style={{ padding: '0.85rem 1.5rem', fontSize: '0.9rem', textDecoration: 'none' }}>

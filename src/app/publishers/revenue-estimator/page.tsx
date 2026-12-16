@@ -2,9 +2,9 @@ import Link from 'next/link';
 import RevenueCalculator from '@/components/RevenueCalculator';
 
 export const metadata = {
-  title: 'Pico Revenue Estimator — How much is your free tier worth?',
+  title: 'Pico Revenue Estimator — What could single article sales add?',
   description:
-    '99% of your readers will never subscribe. Plug in your monthly visitors and average time-on-site to see how much per-article micropayment revenue you are leaving on the table.',
+    'Enter your monthly visitors and an article price to see what single article sales would pay you in USDC.',
 };
 
 export default function RevenueEstimatorPage() {
@@ -36,10 +36,10 @@ export default function RevenueEstimatorPage() {
           REVENUE ESTIMATOR · 30 SECONDS · NO SIGN-UP
         </div>
         <h1 className="text-gradient" style={{ fontSize: '2.2rem', fontWeight: 800, lineHeight: 1.1, marginBottom: '0.9rem' }}>
-          How much revenue is your free tier worth?
+          What could single article sales add?
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', maxWidth: '600px', margin: '0 auto', lineHeight: 1.5 }}>
-          99% of your visitors will never subscribe. Pico turns those visits into per-article micropayments — built on x402, the open HTTP payment protocol. Plug in your numbers to see the gap.
+          Enter your numbers to see what you would earn if a small share of article reads were bought. Prices are in USDC, a digital dollar.
         </p>
       </header>
 
@@ -50,7 +50,7 @@ export default function RevenueEstimatorPage() {
         <div className="glass" style={{ padding: '1.5rem', textAlign: 'center' }}>
           <h2 style={{ fontSize: '1.2rem', marginBottom: '0.75rem' }}>Like the numbers? See it on a real article.</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem', maxWidth: '500px', margin: '0 auto 1.5rem', lineHeight: 1.5 }}>
-            The demo article shows exactly what your readers experience — the editorial paywall, the unlock flow, the inline reveal. Three minutes of your time, no sign-up.
+            The demo shows the paywall card and how the article opens. The payment step is simulated, and you don&apos;t need to sign up.
           </p>
           <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link href="/publishers/demo" className="btn btn-primary" style={{ padding: '0.8rem 1.4rem', fontSize: '0.85rem', textDecoration: 'none' }}>

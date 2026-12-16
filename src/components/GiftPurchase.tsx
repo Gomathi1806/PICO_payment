@@ -179,7 +179,7 @@ export default function GiftPurchase({
             className="btn btn-primary"
             style={{ width: '100%', padding: '0.75rem', fontSize: '0.85rem' }}
           >
-            {busy ? 'Processing…' : isConnected ? `Gift ${qty} — pay $${total} USDC` : `Connect & gift — $${total}`}
+            {busy ? 'Processing…' : isConnected ? `Gift ${qty} — pay ${total} USDC` : `Connect & gift — ${total} USDC`}
           </button>
           <button
             onClick={() => setOpen(false)}

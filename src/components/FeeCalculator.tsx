@@ -1,64 +1,37 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { calculateFeeBps } from '@/lib/constants';
 
 interface Provider {
   name: string;
-  net: (priceGBP: number) => number;
-  rejects?: (priceGBP: number) => boolean;
+  net: (price: number) => number;
+  rejects?: (price: number) => boolean;
   highlight?: boolean;
-  note?: string;
 }
 
-// Fee models used in the comparison. Pico is the x402-protocol path: a
-// near-zero facilitator cost (~£0.001 in gas, currently subsidised by
-// Coinbase's facilitator on Base) plus the tiered platform fee that
-// kicks in via the PicoRouter splitter contract.
-//
-// The numbers for Stripe / PayPal / Patreon / Gumroad come from each
-// provider's public UK pricing page as of June 2026.
+// US dollar rates, with 1 USDC counted as $1. Only platforms whose
+// published fee fits a one-off sale are listed.
 const PROVIDERS: Provider[] = [
   {
-    name: 'Stripe (UK card)',
-    net: (p) => Math.max(0, p - (p * 0.015 + 0.2)),
-    rejects: (p) => p < 0.3, // Stripe's effective minimum after fees
-  },
-  {
-    name: 'PayPal',
+    name: 'Stripe US card (2.9% + $0.30)',
     net: (p) => Math.max(0, p - (p * 0.029 + 0.3)),
-    rejects: (p) => p < 0.4,
+    rejects: (p) => p < 0.5, // Stripe's published USD minimum charge
   },
   {
-    name: 'Gumroad (10% + Stripe)',
-    net: (p) => Math.max(0, p - p * 0.1 - (p * 0.015 + 0.2)),
+    name: 'Gumroad direct sale (10% + $0.50)',
+    net: (p) => Math.max(0, p - (p * 0.1 + 0.5)),
   },
   {
-    name: 'Patreon (8% + payment fee)',
-    net: (p) => Math.max(0, p - p * 0.08 - (p * 0.039 + 0.3)),
-  },
-  {
-    name: 'Pico (x402 + tiered)',
-    net: (p) => {
-      const bps = picoFeeBps(p);
-      return p - p * (bps / 10000) - 0.001; // 0.001 = ~gas/facilitator cost
-    },
+    name: 'Pico reader sale',
+    // Same tiers the checkout charges.
+    net: (p) => p * (1 - Number(calculateFeeBps(p)) / 10_000),
     highlight: true,
-    note: 'Tiered 5% < $10, 4% < $50, 3.8% < $100, 2.8% above',
   },
 ];
 
-function picoFeeBps(priceGBP: number): number {
-  // Mirrors src/lib/constants.ts calculateFeeBps. Tiers are in USD; we
-  // approximate at parity for the calculator — close enough for a
-  // marketing tool, exact rates are recomputed on-chain.
-  if (priceGBP < 10) return 500;
-  if (priceGBP < 50) return 400;
-  if (priceGBP < 100) return 380;
-  return 280;
-}
-
 const fmt = (n: number) =>
-  n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 2 });
+  `${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`;
 
 /**
  * Inline calculator that lets a prospect plug their own price + monthly
@@ -83,12 +56,6 @@ export default function FeeCalculator() {
   }, [price, volume]);
 
   const picoMonth = rows.find((r) => r.highlight)?.perMonth ?? 0;
-  const bestCompetitor = rows
-    .filter((r) => !r.highlight && !r.rejected)
-    .reduce((a, b) => (a.perMonth > b.perMonth ? a : b), { perMonth: 0, name: '—' });
-  const lift = bestCompetitor.perMonth > 0
-    ? Math.round(((picoMonth - bestCompetitor.perMonth) / bestCompetitor.perMonth) * 100)
-    : null;
 
   return (
     <div
@@ -109,7 +76,7 @@ export default function FeeCalculator() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.25rem' }}>
         <NumberField
           label="Price per unlock"
-          symbol="£"
+          unit="USDC"
           value={price}
           onChange={setPrice}
           min={0.1}
@@ -151,10 +118,10 @@ export default function FeeCalculator() {
                   fontWeight: r.highlight ? 700 : 400,
                   color: r.highlight ? 'var(--success)' : r.rejected ? '#f87171' : 'inherit',
                 }}>
-                  {r.name}{r.note && <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 400, marginLeft: '0.4rem' }}>· {r.note}</span>}
+                  {r.name}
                 </td>
                 <td style={{ padding: '0.6rem 0.25rem', textAlign: 'right' }}>
-                  {r.rejected ? <span style={{ color: '#f87171' }}>Rejected</span> : fmt(r.perTx)}
+                  {r.rejected ? <span style={{ color: '#f87171' }}>Below minimum</span> : fmt(r.perTx)}
                 </td>
                 <td style={{
                   padding: '0.6rem 0.25rem',
@@ -170,43 +137,36 @@ export default function FeeCalculator() {
         </table>
       </div>
 
-      {/* Headline */}
       <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-        {lift !== null && lift > 0 ? (
-          <>At <b style={{ color: 'white' }}>{fmt(price)}/unlock</b> × <b style={{ color: 'white' }}>{volume.toLocaleString('en-GB')}</b> unlocks/month, Pico nets <b style={{ color: 'var(--success)' }}>{fmt(picoMonth)}</b> — that&apos;s <b style={{ color: 'var(--success)' }}>+{lift}%</b> more than {bestCompetitor.name}.</>
-        ) : price < 0.5 ? (
-          <>At <b style={{ color: 'white' }}>{fmt(price)}/unlock</b>, traditional rails reject the charge or lose most of it to fees. Pico nets <b style={{ color: 'var(--success)' }}>{fmt(picoMonth)}/month</b> on this volume — a market that doesn&apos;t exist anywhere else.</>
-        ) : (
-          <>At <b style={{ color: 'white' }}>{fmt(price)}/unlock</b>, Pico nets <b style={{ color: 'var(--success)' }}>{fmt(picoMonth)}/month</b> on this volume.</>
-        )}
+        At <b style={{ color: 'white' }}>{fmt(price)}</b> and <b style={{ color: 'white' }}>{volume.toLocaleString('en-US')}</b> sales a month, you keep <b style={{ color: 'var(--success)' }}>{fmt(picoMonth)}</b> with Pico.
       </div>
 
       <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.75rem', lineHeight: 1.4 }}>
-        Pico fee includes x402 facilitator cost (~£0.001 per transaction, currently subsidised on Base). Stripe shown as 1.5% + 20p UK card; PayPal 2.9% + 30p; Gumroad 10% + Stripe; Patreon 8% + 3.9% + 30p. Hidden costs (chargebacks, FX, payout delay) are not modelled — Pico has none.
+        Pico takes 5% under 10 USDC, 4% under 50, 3.8% under 100 and 2.8% above. Payments made through x402, including AI agents, have no Pico fee. Other platforms&apos; fees vary by country and can change. Cashing out USDC may cost extra.
       </div>
     </div>
   );
 }
 
 function NumberField({
-  label, symbol, value, onChange, min, max, step,
+  label, unit, value, onChange, min, max, step,
 }: {
-  label: string; symbol?: string; value: number; onChange: (n: number) => void;
+  label: string; unit?: string; value: number; onChange: (n: number) => void;
   min: number; max: number; step: number;
 }) {
-  // Decimal keypad when the field holds money (£ symbol), integer-only otherwise.
-  const mode: 'decimal' | 'numeric' = symbol ? 'decimal' : 'numeric';
+  // Decimal keypad when the field is a price, integer-only otherwise.
+  const mode: 'decimal' | 'numeric' = unit ? 'decimal' : 'numeric';
   return (
     <label style={{ display: 'block' }}>
       <span style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '0.35rem', letterSpacing: '0.05em' }}>
         {label}
       </span>
       <div style={{ position: 'relative' }}>
-        {symbol && (
+        {unit && (
           <span style={{
-            position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)',
-            color: 'var(--text-muted)', fontSize: '0.9rem',
-          }}>{symbol}</span>
+            position: 'absolute', right: '0.9rem', top: '50%', transform: 'translateY(-50%)',
+            color: 'var(--text-muted)', fontSize: '0.75rem',
+          }}>{unit}</span>
         )}
         <input
           type="number"
@@ -223,7 +183,7 @@ function NumberField({
             width: '100%',
             background: 'rgba(255,255,255,0.03)',
             border: '1px solid var(--card-border)',
-            padding: symbol ? '0.7rem 0.9rem 0.7rem 2rem' : '0.7rem 0.9rem',
+            padding: unit ? '0.7rem 3.2rem 0.7rem 0.9rem' : '0.7rem 0.9rem',
             borderRadius: '10px',
             color: 'white',
             fontSize: '0.95rem',

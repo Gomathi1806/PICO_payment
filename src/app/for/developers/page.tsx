@@ -141,7 +141,7 @@ export default function ForDevelopersPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
           <UseCard icon="🔬" title="Research agents" body="Agents that read paywalled journalism, academic papers, and primary sources — auto-paying as they fetch." />
           <UseCard icon="📰" title="News aggregators" body="Backend pipelines that ingest premium articles for summarisation, with per-article costs passed through transparently." />
-          <UseCard icon="🤝" title="AI assistants" body="End-user assistants that say &apos;I can read this for 20p — proceed?&apos; instead of hitting a subscription wall." />
+          <UseCard icon="🤝" title="AI assistants" body="End-user assistants that say &apos;I can read this for 0.20 USDC — proceed?&apos; instead of hitting a subscription wall." />
           <UseCard icon="📊" title="Data products" body="Tools that mine paywalled feeds with explicit, auditable per-record payment trails — perfect for compliance." />
           <UseCard icon="🧪" title="Evaluation harnesses" body="LLM evals that need consistent access to premium ground truth without expensive sub-licensing deals." />
           <UseCard icon="🌐" title="Browser extensions" body="User agents that auto-unlock at the publisher&apos;s price when the reader has agreed in advance." />
