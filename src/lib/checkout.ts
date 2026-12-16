@@ -2,6 +2,7 @@ import type { Config } from 'wagmi';
 import { signMessage } from 'wagmi/actions';
 import type { Hex } from 'viem';
 import { confirmPayment } from '@/app/actions/pico';
+import type { UnlockedArticle } from '@/lib/article';
 import { proofMessage, type PaymentProof } from '@/lib/payment-proof';
 
 type Reason = 'invalid' | 'pending' | 'needs-signature';
@@ -42,13 +43,15 @@ export function saveReceipt(linkId: string, receipt: Receipt) {
   try { localStorage.setItem(receiptKey(linkId), JSON.stringify(receipt)); } catch { /* private mode */ }
 }
 
-export async function reopenPurchase(linkId: string): Promise<string | null> {
+export async function reopenPurchase(linkId: string): Promise<
+  { contentUrl: string | null; article: UnlockedArticle | null; txHash: string } | null
+> {
   try {
     const raw = localStorage.getItem(receiptKey(linkId));
     if (!raw) return null;
     const { txHash, payer, secret } = JSON.parse(raw) as Receipt;
     const res = await confirmPayment({ linkId, txHash, payerAddress: payer, proof: { secret } });
-    return res.success ? res.contentUrl : null;
+    return res.success ? { contentUrl: res.contentUrl, article: res.article, txHash } : null;
   } catch {
     return null;
   }

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { createPicoLink } from '@/app/actions/pico';
 import { detectContent, detectedKindToType } from '@/lib/contentType';
+import ArticleEditor from '@/components/ArticleEditor';
 import FileUploader, { type FileUploaderHandle } from '@/components/FileUploader';
 
 const CONTENT_TYPES = ['PDF', 'Article', 'Video', 'Audio', 'Image', 'Course', 'Other'];
@@ -24,7 +25,9 @@ export default function CreateNewLink() {
   // Track whether the type was set by auto-detection vs. the creator
   // picking it manually. We only auto-update if they haven't overridden.
   const [typeAutoSet, setTypeAutoSet] = useState(true);
-  const [contentMode, setContentMode] = useState<'upload' | 'url'>('upload');
+  const [contentMode, setContentMode] = useState<'upload' | 'url' | 'article'>('upload');
+  const [articleBody, setArticleBody] = useState('');
+  const [website, setWebsite] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const uploaderRef = useRef<FileUploaderHandle>(null);
 
@@ -55,7 +58,13 @@ export default function CreateNewLink() {
       return;
     }
 
-    if (!contentUrl) {
+    const isArticle = contentMode === 'article';
+    if (isArticle && !articleBody.trim()) {
+      alert('Paste the paid part of your article first.');
+      return;
+    }
+
+    if (!isArticle && !contentUrl) {
       const ok = confirm(
         'You haven\'t added the Content URL — the gated link fans receive after paying. ' +
         'You can add it now or edit the link later. Save without it?'
@@ -77,7 +86,8 @@ export default function CreateNewLink() {
       title,
       description,
       price,
-      contentUrl: contentUrl.trim() || undefined,
+      contentUrl: isArticle ? undefined : contentUrl.trim() || undefined,
+      article: isArticle ? { body: articleBody, website } : undefined,
       type,
     });
 
@@ -210,9 +220,17 @@ export default function CreateNewLink() {
               <ModeTab active={contentMode === 'url'} onClick={() => setContentMode('url')}>
                 🔗 Paste URL
               </ModeTab>
+              <ModeTab
+                active={contentMode === 'article'}
+                onClick={() => { setContentMode('article'); setType('Article'); setTypeAutoSet(false); }}
+              >
+                📰 Article
+              </ModeTab>
             </div>
 
-            {contentMode === 'upload' ? (
+            {contentMode === 'article' ? (
+              <ArticleEditor body={articleBody} website={website} onBody={setArticleBody} onWebsite={setWebsite} />
+            ) : contentMode === 'upload' ? (
               <FileUploader
                 ref={uploaderRef}
                 currentUrl={contentUrl}
@@ -228,12 +246,12 @@ export default function CreateNewLink() {
               />
             )}
 
-            <Hint>
+            {contentMode !== 'article' && <Hint>
               🔒 {contentMode === 'upload'
                 ? 'Files are hosted on Vercel Blob storage and only the URL is shared with paying fans.'
                 : 'Host your file on Google Drive, Dropbox, Notion, your own site — anywhere with a shareable URL.'}
               {' '}We never reveal this to non-paying visitors.
-            </Hint>
+            </Hint>}
           </Field>
 
           <button

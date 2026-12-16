@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { getPicoLinkForOwner, updatePicoLink } from '@/app/actions/pico';
 import { detectContent, detectedKindToType } from '@/lib/contentType';
+import ArticleEditor from '@/components/ArticleEditor';
 import FileUploader, { type FileUploaderHandle } from '@/components/FileUploader';
 
 const CONTENT_TYPES = ['PDF', 'Article', 'Video', 'Audio', 'Image', 'Course', 'Other'];
@@ -24,13 +25,15 @@ export default function EditPicoLink(props: { params: Promise<{ id: string }> })
   const [description, setDescription] = useState('');
   const [contentUrl, setContentUrl] = useState('');
   const [type, setType] = useState('PDF');
+  const [articleBody, setArticleBody] = useState('');
+  const [website, setWebsite] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   // Tracks whether subsequent URL auto-detection should override the
   // type. Starts false because the loaded link already has a chosen
   // type we don't want to clobber; flips to true once the creator
   // clears or changes the URL field.
   const [typeAutoSet, setTypeAutoSet] = useState(false);
-  const [contentMode, setContentMode] = useState<'upload' | 'url'>('url');
+  const [contentMode, setContentMode] = useState<'upload' | 'url' | 'article'>('url');
   const uploaderRef = useRef<FileUploaderHandle>(null);
 
   const userId = session?.user?.id;
@@ -54,6 +57,11 @@ export default function EditPicoLink(props: { params: Promise<{ id: string }> })
         setDescription(r.link.description || '');
         setContentUrl(r.link.contentUrl || '');
         setType(r.link.type || 'PDF');
+        if (r.link.articleBody) {
+          setArticleBody(r.link.articleBody);
+          setWebsite(r.link.siteOrigin || '');
+          setContentMode('article');
+        }
       } else {
         setNotFound(true);
       }
@@ -75,13 +83,20 @@ export default function EditPicoLink(props: { params: Promise<{ id: string }> })
       );
       if (!ok) return;
     }
+    const isArticle = contentMode === 'article';
+    if (isArticle && !articleBody.trim()) {
+      alert('Paste the paid part of your article first.');
+      return;
+    }
     setIsSaving(true);
     const r = await updatePicoLink({
       linkId,
       title,
       description,
       price,
-      contentUrl: contentUrl.trim(),
+      contentUrl: isArticle ? '' : contentUrl.trim(),
+      // Switching to a file or URL replaces a saved article.
+      article: isArticle ? { body: articleBody, website } : contentUrl.trim() ? { body: '', website: '' } : undefined,
       type,
     });
     if (r.success) {
@@ -197,9 +212,17 @@ export default function EditPicoLink(props: { params: Promise<{ id: string }> })
             <ModeTab active={contentMode === 'url'} onClick={() => setContentMode('url')}>
               🔗 Paste URL
             </ModeTab>
+            <ModeTab
+              active={contentMode === 'article'}
+              onClick={() => { setContentMode('article'); setType('Article'); setTypeAutoSet(false); }}
+            >
+              📰 Article
+            </ModeTab>
           </div>
 
-          {contentMode === 'upload' ? (
+          {contentMode === 'article' ? (
+            <ArticleEditor body={articleBody} website={website} onBody={setArticleBody} onWebsite={setWebsite} />
+          ) : contentMode === 'upload' ? (
             <FileUploader
               ref={uploaderRef}
               currentUrl={contentUrl}

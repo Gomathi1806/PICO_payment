@@ -1,7 +1,8 @@
 'use server';
 
 import { db } from '@/db';
-import { picoLinks, users, payments } from '@/db/schema';
+import { articles, picoLinks, users, payments } from '@/db/schema';
+import { cleanArticle, loadArticle, type ArticleInput, type UnlockedArticle } from '@/lib/article';
 import { and, eq, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { currentUserId } from '@/lib/session';
@@ -29,6 +30,7 @@ export async function createPicoLink(data: {
   description: string;
   price: string;
   contentUrl?: string;
+  article?: ArticleInput;
   type?: string;
 }) {
   try {
@@ -38,17 +40,28 @@ export async function createPicoLink(data: {
     const content = cleanContentUrl(data.contentUrl);
     if (!content.ok) return { success: false, error: 'The content URL must be a web link.' };
 
-    const result = await db.insert(picoLinks).values({
+    const cleaned = data.article ? cleanArticle(data.article) : null;
+    if (cleaned && !cleaned.ok) return { success: false, error: cleaned.error };
+
+    const id = crypto.randomUUID();
+    const insertLink = db.insert(picoLinks).values({
+      id,
       title: data.title,
       description: data.description,
       price: data.price,
       creatorId,
       contentUrl: content.url,
       type: data.type || 'PDF',
-    }).returning({ id: picoLinks.id });
+    });
+    // Together or not at all, so nobody can buy a link with no article.
+    if (cleaned?.article) {
+      await db.batch([insertLink, db.insert(articles).values({ linkId: id, ...cleaned.article })]);
+    } else {
+      await insertLink;
+    }
 
     revalidatePath('/dashboard');
-    return { success: true, id: result[0]?.id };
+    return { success: true, id };
   } catch (error) {
     console.error('Failed to create pico link:', error);
     return { success: false, error: 'Database connection failed. Check your DATABASE_URL in .env' };
@@ -68,10 +81,13 @@ export async function getPicoLinkForOwner(linkId: string) {
       ),
     });
     if (!link) return { success: false, link: null };
+    const article = await loadArticle(linkId);
     return {
       success: true,
       link: {
         ...link,
+        articleBody: article?.text ?? null,
+        siteOrigin: article?.siteOrigin ?? null,
         createdAt: link.createdAt ? link.createdAt.toISOString() : null,
       },
     };
@@ -90,6 +106,7 @@ export async function updatePicoLink(data: {
   description?: string;
   price?: string;
   contentUrl?: string;
+  article?: ArticleInput;
   type?: string;
 }) {
   try {
@@ -101,6 +118,9 @@ export async function updatePicoLink(data: {
     const content = cleanContentUrl(data.contentUrl);
     if (!content.ok) return { success: false, error: 'The content URL must be a web link.' };
 
+    const cleaned = data.article ? cleanArticle(data.article) : null;
+    if (cleaned && !cleaned.ok) return { success: false, error: cleaned.error };
+
     const updateValues: Record<string, unknown> = {};
     if (data.title !== undefined) updateValues.title = data.title;
     if (data.description !== undefined) updateValues.description = data.description;
@@ -108,6 +128,8 @@ export async function updatePicoLink(data: {
     if (data.contentUrl !== undefined) updateValues.contentUrl = content.url;
     if (data.type !== undefined) updateValues.type = data.type;
 
+    // Article-only edit: still run the update, as it is the ownership check.
+    if (cleaned && Object.keys(updateValues).length === 0) updateValues.creatorId = creatorId;
     if (Object.keys(updateValues).length === 0) {
       return { success: false, error: 'No fields to update.' };
     }
@@ -120,6 +142,15 @@ export async function updatePicoLink(data: {
 
     if (!result.length) {
       return { success: false, error: 'Link not found or you do not own it.' };
+    }
+
+    // Ownership was just proven by the update above.
+    if (cleaned?.article) {
+      const values = { ...cleaned.article, updatedAt: new Date() };
+      await db.insert(articles).values({ linkId: data.linkId, ...values })
+        .onConflictDoUpdate({ target: articles.linkId, set: values });
+    } else if (cleaned) {
+      await db.delete(articles).where(eq(articles.linkId, data.linkId));
     }
 
     revalidatePath('/dashboard');
@@ -227,7 +258,7 @@ export async function confirmPayment(data: {
   payerAddress: string;
   proof: PaymentProof;
 }): Promise<
-  | { success: true; contentUrl: string | null }
+  | { success: true; contentUrl: string | null; article: UnlockedArticle | null }
   | { success: false; reason: 'invalid' | 'pending' | 'needs-signature' }
 > {
   try {
@@ -256,7 +287,7 @@ export async function confirmPayment(data: {
     if (!recorded) {
       await db.insert(payments).values({ linkId, txHash, payerAddress, amount: link.price });
     }
-    return { success: true, contentUrl: link.contentUrl ?? null };
+    return { success: true, contentUrl: link.contentUrl ?? null, article: await loadArticle(linkId) };
   } catch (error) {
     console.error('Failed to confirm payment:', error);
     return { success: false, reason: 'pending' };

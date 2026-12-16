@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { picoLinks, users, giftCards, giftCardRedemptions } from '@/db/schema';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
+import { loadArticle } from '@/lib/article';
 import { currentUserId } from '@/lib/session';
 import { creatorUnitsFor, isTxSpentElsewhere, verifyUsdcPayment } from '@/lib/verify-payment';
 import { giftScope, type PaymentProof } from '@/lib/payment-proof';
@@ -340,7 +341,7 @@ export async function redeemByCode(data: {
       ),
     });
     if (already) {
-      return { success: true, contentUrl: link.contentUrl ?? null }; // idempotent re-unlock
+      return { success: true, contentUrl: link.contentUrl ?? null, article: await loadArticle(linkId) }; // idempotent re-unlock
     }
 
     // Atomic conditional decrement — only succeeds if enough remains.
@@ -374,7 +375,7 @@ export async function redeemByCode(data: {
       await db.update(giftCards).set({ status: 'depleted' }).where(eq(giftCards.id, card.id));
     }
 
-    return { success: true, contentUrl: link.contentUrl ?? null };
+    return { success: true, contentUrl: link.contentUrl ?? null, article: await loadArticle(linkId) };
   } catch (error) {
     console.error('[giftcards] redeemByCode failed:', error);
     return { success: false, error: 'Could not redeem. Please try again.' };

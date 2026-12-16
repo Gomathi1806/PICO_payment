@@ -4,13 +4,14 @@ import { picoLinks, users, payments, widgetViews } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { setSettledListener, withDynamicX402 } from '@/lib/x402-config';
 import { encodeX402TxHash } from '@/lib/arc';
+import { loadArticle } from '@/lib/article';
 
 /**
  * x402 paywalled content endpoint.
  *
  *   GET /api/content/[id]
  *     • No payment header → 402 Payment Required (paywall config returned)
- *     • Valid payment header → 200 { contentUrl, title }
+ *     • Valid payment header → 200 { contentUrl, title, type, article? }
  *
  * This is the endpoint the publisher embed.js fetches. With x402-fetch
  * wrapping it on the client side, the reader's wallet auto-signs the
@@ -103,10 +104,13 @@ const handler = async (req: NextRequest) => {
     return NextResponse.json({ error: 'Link not found.' }, { status: 404 });
   }
 
+  const article = await loadArticle(id);
   return NextResponse.json({
     contentUrl: loaded.link.contentUrl,
     title: loaded.link.title,
     type: loaded.link.type,
+    // Agents want `text`; browsers want `html`.
+    ...(article ? { article } : {}),
   });
 };
 

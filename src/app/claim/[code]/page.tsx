@@ -3,6 +3,8 @@
 import React, { useEffect, useState, use } from 'react';
 import { useAccount, useConnect } from 'wagmi';
 import { getGiftCardInfo, redeemByCode } from '@/app/actions/giftcards';
+import type { UnlockedArticle } from '@/lib/article';
+import ArticleView from '@/components/ArticleView';
 import UnlockedContent from '@/components/UnlockedContent';
 import LegalFooter from '@/components/LegalFooter';
 
@@ -25,6 +27,7 @@ export default function ClaimPage(props: { params: Promise<{ code: string }> }) 
   const [redeeming, setRedeeming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unlockedUrl, setUnlockedUrl] = useState<string | null>(null);
+  const [article, setArticle] = useState<UnlockedArticle | null>(null);
   const [done, setDone] = useState(false);
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export default function ClaimPage(props: { params: Promise<{ code: string }> }) 
       if (res.success) {
         setDone(true);
         setUnlockedUrl(res.contentUrl ?? null);
+        setArticle(res.article ?? null);
       } else {
         setError(res.error || 'Could not redeem this code.');
       }
@@ -85,10 +89,11 @@ export default function ClaimPage(props: { params: Promise<{ code: string }> }) 
           <div style={{ color: 'var(--success)' }}>
             <div style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>🎉</div>
             <h3 style={{ marginBottom: '0.5rem' }}>Unlocked!</h3>
+            {article && <ArticleView html={article.html} />}
             {unlockedUrl ? (
               <UnlockedContent url={unlockedUrl} linkId={info.linkId} linkTitle={info.link?.title || 'Your content'} />
-            ) : (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Fetching your content…</p>
+            ) : article ? null : (
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>The creator hasn’t added the content yet.</p>
             )}
           </div>
         ) : (

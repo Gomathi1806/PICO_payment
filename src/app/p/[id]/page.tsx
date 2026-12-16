@@ -11,6 +11,9 @@ import GiftPurchase from '@/components/GiftPurchase';
 import { isInAppBrowser, getBrowserName } from '@/lib/utils/browser';
 import { ERC20_ABI, getUSDCConfig, PICO_TREASURY_ADDRESS, splitFee } from '@/lib/constants';
 import { createSecret, proofCommitment, transferWithProof, unlockScope } from '@/lib/payment-proof';
+import { notifyPublisherPage } from '@/lib/embed-message';
+import type { UnlockedArticle } from '@/lib/article';
+import ArticleView from '@/components/ArticleView';
 import { proveWithRetry, reopenPurchase, saveReceipt } from '@/lib/checkout';
 import { PicoLink } from '@/db/schema';
 import TransakWidget from '@/components/TransakWidget';
@@ -37,6 +40,7 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [unlockedUrl, setUnlockedUrl] = useState<string | null>(null);
+  const [unlockedArticle, setUnlockedArticle] = useState<UnlockedArticle | null>(null);
   const [showFundCard, setShowFundCard] = useState(false);
   const [freeUnlockEligible, setFreeUnlockEligible] = useState(false);
   const [redeemingFree, setRedeemingFree] = useState(false);
@@ -100,9 +104,11 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
           // Already bought on this device? Open it straight away.
           const owned = await reopenPurchase(id);
           if (owned) {
-            setUnlockedUrl(owned);
+            setUnlockedUrl(owned.contentUrl);
+            setUnlockedArticle(owned.article);
             setIsPaid(true);
             setStep('done');
+            notifyPublisherPage(id, owned.txHash, owned.article);
           }
         }
       } catch (err) {
@@ -217,7 +223,8 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
 
       setIsPaid(true);
       setStep('done');
-      if (unlocked.contentUrl) setUnlockedUrl(unlocked.contentUrl);
+      setUnlockedUrl(unlocked.contentUrl);
+      setUnlockedArticle(unlocked.article);
 
       // Wallets without batching: Pico's fee is a separate, best-effort transfer.
       if (treasuryEnabled && !batchId) {
@@ -232,22 +239,7 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
         } catch { /* the creator is paid and the content is open */ }
       }
 
-      // If this checkout was opened from a publisher's embed.js paywall,
-      // notify the parent window so it can reveal the gated content and
-      // optionally auto-close the popup after a short success display.
-      try {
-        if (typeof window !== 'undefined' && window.opener && !window.opener.closed) {
-          window.opener.postMessage(
-            { type: 'pico:unlock', linkId: link.id, txHash },
-            '*'
-          );
-          setTimeout(() => {
-            try { window.close(); } catch { /* ignore */ }
-          }, 2500);
-        }
-      } catch {
-        /* postMessage failed — non-fatal, user still sees success UI */
-      }
+      notifyPublisherPage(link.id, txHash, unlocked.article);
     } catch (error: unknown) {
       console.error('Payment failed:', error);
       const errorMsg = error instanceof Error ? error.message : 'Unknown error';
@@ -469,16 +461,17 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
                   </>
                 )}
               </p>
+              {unlockedArticle && <ArticleView html={unlockedArticle.html} />}
               {unlockedUrl ? (
                 <UnlockedContent url={unlockedUrl} linkId={link.id} linkTitle={link.title} />
-              ) : (
+              ) : unlockedArticle ? null : (
                 <div style={{
                   background: 'rgba(255,255,255,0.03)',
                   border: '1px solid var(--card-border)',
                   borderRadius: '12px', padding: '1rem',
                   color: 'var(--text-muted)', fontSize: '0.85rem',
                 }}>
-                  Fetching your content…
+                  The creator hasn’t added the content yet. Please contact them.
                 </div>
               )}
             </div>
@@ -765,18 +758,13 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
                 <ArcPayButton
                   linkId={link.id}
                   price={link.price}
-                  onUnlocked={({ contentUrl, txHash }) => {
-                    setArcTxHash(txHash);
+                  onUnlocked={({ contentUrl, article, txHash }) => {
                     setUnlockedUrl(contentUrl);
+                    setUnlockedArticle(article);
+                    setArcTxHash(txHash);
                     setIsPaid(true);
                     setStep('done');
-                    try {
-                      if (window.opener && !window.opener.closed) {
-                        window.opener.postMessage({ type: 'pico:unlock', linkId: link.id, txHash }, '*');
-                      }
-                    } catch {
-                      /* non-fatal */
-                    }
+                    notifyPublisherPage(link.id, txHash, article);
                   }}
                 />
               )}

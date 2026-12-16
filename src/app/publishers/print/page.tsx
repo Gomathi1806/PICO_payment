@@ -12,11 +12,10 @@ const EMBED_SNIPPET = `<!-- One block where you want the paywall -->
 <div class="pico-paywall"
      data-variant="editorial"
      data-publication="The Daily Ledger"
+     data-article
      data-link-id="YOUR_PICO_LINK_ID"
      data-price="0.20"
-     data-title="The full article"
-     data-preview-selector="#article-body"
-     data-preview-words="120">
+     data-title="The full article">
 </div>
 
 <!-- Once, near </body> -->

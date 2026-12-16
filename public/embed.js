@@ -1,25 +1,23 @@
 /**
  * Pico Paywall Embed — v0.2 (x402-backed)
  *
- * Drop into any article to gate the content behind a micropayment:
+ * Put only the free preview in your page, then this where it ends:
  *
  *   <div class="pico-paywall"
+ *        data-article
  *        data-link-id="YOUR_PICO_LINK_ID"
  *        data-price="0.50"
- *        data-title="The full article"
- *        data-preview-selector="#article-body"
- *        data-preview-words="100">
+ *        data-title="The full article">
  *   </div>
  *   <script src="https://picomicropay.nl/embed.js" async></script>
  *
- * Payment is settled via the x402 protocol against Pico's facilitator
- * endpoint. On every page load the embed first tries a plain GET against
- * /api/content/[id]; if the reader already paid in a previous session
- * (and the facilitator's cache still vouches for it) the content
- * unlocks inline with no popup at all. First-time payers still see the
- * Pico checkout popup because most fans don't have an x402-aware wallet
- * bundled into the publisher's page yet — that comes in Phase 2 via an
- * optional @pico/embed-react SDK.
+ * The paid text lives on Pico, not in the page. After the checkout popup
+ * verifies payment it hands the article to this page, and the browser
+ * only delivers it to the website registered on the link.
+ *
+ * Without data-article the script runs in its older mode, which only
+ * hides text already in the page (data-preview-selector). Anyone can
+ * read that text in the page source, so don't use it for paid work.
  */
 (function () {
   'use strict';
@@ -34,6 +32,7 @@
   })();
 
   var STORAGE_PREFIX = 'pico_unlocked_';
+  var ARTICLE_PREFIX = 'pico_article_';
 
   // ── helpers ───────────────────────────────────────────────────────────
   function hasUnlocked(linkId) {
@@ -41,6 +40,21 @@
   }
   function markUnlocked(linkId) {
     try { localStorage.setItem(STORAGE_PREFIX + linkId, '1'); } catch (_) { /* private mode */ }
+  }
+  function loadArticle(linkId) {
+    try { return localStorage.getItem(ARTICLE_PREFIX + linkId); } catch (_) { return null; }
+  }
+  function saveArticle(linkId, html) {
+    try { localStorage.setItem(ARTICLE_PREFIX + linkId, html); } catch (_) { /* private mode */ }
+  }
+  // `html` comes only from the Pico origin, which escapes the text.
+  function showArticle(host, html) {
+    if (host.style.display === 'none') return;
+    var article = document.createElement('div');
+    article.className = 'pico-article';
+    article.innerHTML = html;
+    host.parentNode.insertBefore(article, host.nextSibling);
+    host.style.display = 'none';
   }
   function truncateWords(text, n) {
     var words = text.trim().split(/\s+/);
@@ -148,8 +162,15 @@
     var publication = host.dataset.publication || '';
     var previewEl = previewSelector ? document.querySelector(previewSelector) : null;
 
-    // Cached unlock from a previous visit on this device → reveal immediately.
-    if (hasUnlocked(linkId)) {
+    // The paid text is held by Pico, not sitting hidden in this page.
+    var secure = host.hasAttribute('data-article');
+
+    // Already bought on this device → show it immediately.
+    if (secure) {
+      var saved = loadArticle(linkId);
+      if (saved) { showArticle(host, saved); return; }
+      previewEl = null;
+    } else if (hasUnlocked(linkId)) {
       restoreContent(previewEl);
       host.style.display = 'none';
       return;
@@ -169,12 +190,12 @@
       : 'Continue reading ' + escapeHtml(title);
     var subCopy = variant === 'editorial'
       ? (price
-          ? 'This article costs £' + escapeHtml(price) + ' to unlock. Pay once — no subscription, no sign-up. Continue reading in under five seconds.'
+          ? 'This article costs $' + escapeHtml(price) + ' to unlock. Pay once — no subscription.'
           : 'This article is reader-supported. Pay once to continue reading.')
-      : ((price ? 'Unlock for £' + escapeHtml(price) + ' · ' : '') + 'Pay with Apple Pay or card · no signup');
+      : ((price ? 'Unlock for $' + escapeHtml(price) + ' · ' : '') + 'Pay once · no subscription');
     var btnCopy = variant === 'editorial'
-      ? (price ? 'Continue reading — £' + escapeHtml(price) : 'Continue reading')
-      : (price ? '🔓 Unlock for £' + escapeHtml(price) : '🔓 Unlock article');
+      ? (price ? 'Continue reading — $' + escapeHtml(price) : 'Continue reading')
+      : (price ? '🔓 Unlock for $' + escapeHtml(price) : '🔓 Unlock article');
 
     host.innerHTML = ''
       + (variant === 'editorial' && publication
@@ -193,7 +214,7 @@
     // Try the server fast-path. If the facilitator (or our session
     // cookie) confirms this client already paid, unlock without a popup.
     tryFastUnlock(linkId).then(function (data) {
-      if (!data) return;
+      if (!data || secure) return;
       markUnlocked(linkId);
       restoreContent(previewEl);
       host.style.display = 'none';
@@ -225,9 +246,9 @@
       var pollClosed = setInterval(function () {
         if (popup.closed) {
           clearInterval(pollClosed);
-          if (!hasUnlocked(linkId)) {
+          if (secure || !hasUnlocked(linkId)) {
             btn.disabled = false;
-            btn.textContent = price ? '🔓 Unlock for £' + price : '🔓 Unlock article';
+            btn.textContent = price ? '🔓 Unlock for $' + price : '🔓 Unlock article';
           }
         }
       }, 600);
@@ -240,9 +261,19 @@
     var data = event.data || {};
     if (data.type !== 'pico:unlock' || !data.linkId) return;
 
+    var hosts = document.querySelectorAll('.pico-paywall[data-link-id="' + cssEscape(data.linkId) + '"]');
+    if (typeof data.articleHtml === 'string') {
+      if (!hosts.length) return;
+      saveArticle(data.linkId, data.articleHtml);
+      hosts.forEach(function (host) { showArticle(host, data.articleHtml); });
+      // Lets the checkout popup close: the reader has the article here.
+      if (event.source) event.source.postMessage({ type: 'pico:received', linkId: data.linkId }, ORIGIN);
+      return;
+    }
+
     markUnlocked(data.linkId);
-    document.querySelectorAll('.pico-paywall[data-link-id="' + cssEscape(data.linkId) + '"]')
-      .forEach(function (host) {
+    hosts.forEach(function (host) {
+        if (host.hasAttribute('data-article')) return;
         var selector = host.dataset.previewSelector;
         if (selector) restoreContent(document.querySelector(selector));
         host.style.display = 'none';

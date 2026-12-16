@@ -10,11 +10,10 @@ export const metadata = {
 
 const EMBED_SNIPPET = `<!-- Place where you want the paywall -->
 <div class="pico-paywall"
+     data-article
      data-link-id="YOUR_PICO_LINK_ID"
      data-price="0.50"
-     data-title="The full article"
-     data-preview-selector="#article-body"
-     data-preview-words="100">
+     data-title="The full article">
 </div>
 
 <!-- Place once near </body> -->

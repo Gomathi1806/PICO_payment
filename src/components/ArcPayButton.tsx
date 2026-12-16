@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createPublicClient, createWalletClient, custom, http, formatUnits, type EIP1193Provider } from 'viem';
 import { wrapFetchWithPayment, x402Client, decodePaymentResponseHeader } from '@x402/fetch';
 import { registerExactEvmScheme } from '@x402/evm/exact/client';
+import type { UnlockedArticle } from '@/lib/article';
 import { arc, ARC_NETWORK, ARC_USDC_ADDRESS } from '@/lib/arc';
 import { ERC20_ABI } from '@/lib/constants';
 
@@ -22,7 +23,7 @@ export default function ArcPayButton({
 }: {
   linkId: string;
   price: string;
-  onUnlocked: (result: { contentUrl: string; txHash: string | null }) => void;
+  onUnlocked: (result: { contentUrl: string | null; article: UnlockedArticle | null; txHash: string | null }) => void;
 }) {
   const [status, setStatus] = useState<'idle' | 'connecting' | 'signing'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -93,11 +94,11 @@ export default function ArcPayButton({
         throw new Error(reason);
       }
 
-      const body = (await res.json()) as { contentUrl?: string };
+      const body = (await res.json()) as { contentUrl?: string | null; article?: UnlockedArticle };
       const header = res.headers.get('payment-response');
       const tx = header ? decodePaymentResponseHeader(header).transaction ?? null : null;
       setTxHash(tx);
-      if (body.contentUrl) onUnlocked({ contentUrl: body.contentUrl, txHash: tx });
+      onUnlocked({ contentUrl: body.contentUrl ?? null, article: body.article ?? null, txHash: tx });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Unknown error';
       setError(

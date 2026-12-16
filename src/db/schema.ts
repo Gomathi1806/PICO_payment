@@ -60,6 +60,16 @@ export const picoLinks = pgTable('pico_links', {
 export type PicoLink = typeof picoLinks.$inferSelect;
 export type NewPicoLink = typeof picoLinks.$inferInsert;
 
+// ─── Articles (paid text, held server-side) ─────────────────
+// Kept out of pico_links so ordinary link queries can never return the
+// paid text. `siteOrigin` is the one website allowed to display it.
+export const articles = pgTable('articles', {
+  linkId: uuid('link_id').primaryKey(),    // References picoLinks.id
+  body: text('body').notNull(),
+  siteOrigin: text('site_origin'),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
 // ─── Payments (Transaction Records) ─────────────────────────
 export const payments = pgTable('payments', {
   id: uuid('id').primaryKey().defaultRandom(),

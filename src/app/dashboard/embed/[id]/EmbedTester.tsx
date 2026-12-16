@@ -7,6 +7,8 @@ interface Link {
   title: string;
   price: string;
   type: string | null;
+  siteOrigin: string | null;
+  hasArticle: boolean;
 }
 
 type Mode = 'editorial' | 'default';
@@ -33,12 +35,12 @@ export default function EmbedTester({ link }: { link: Link }) {
 
   const snippet = useMemo(() => buildSnippet({
     linkId: link.id, price: link.price, title: link.title,
-    mode, publication, previewWords, origin: origin || 'https://picomicropay.nl',
+    mode, publication, previewWords, secure: link.hasArticle, origin: origin || 'https://picomicropay.nl',
   }), [link, mode, publication, previewWords, origin]);
 
   const fullPage = useMemo(() => buildStandaloneHtml({
     linkId: link.id, price: link.price, title: link.title,
-    mode, publication, previewWords, origin: origin || 'https://picomicropay.nl',
+    mode, publication, previewWords, secure: link.hasArticle, origin: origin || 'https://picomicropay.nl',
   }), [link, mode, publication, previewWords, origin]);
 
   const copy = (text: string) => navigator.clipboard.writeText(text);
@@ -57,6 +59,22 @@ export default function EmbedTester({ link }: { link: Link }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {link.hasArticle ? (
+        <div className="glass" style={{ padding: '1.25rem', fontSize: '0.82rem', lineHeight: 1.5 }}>
+          🔒 <b>Protected.</b> The paid text is stored by Pico and sent only after payment. Keep just the
+          free preview on your own page.{' '}
+          {link.siteOrigin
+            ? <>It opens on <b>{link.siteOrigin}</b>.</>
+            : <>You haven&apos;t added your website, so it opens on Pico. Add it on the <a href={`/dashboard/edit/${link.id}`} style={{ color: 'var(--accent)' }}>edit page</a>.</>}
+        </div>
+      ) : (
+        <div role="alert" style={{ padding: '1.25rem', fontSize: '0.82rem', lineHeight: 1.5, borderRadius: '12px', border: '1px solid rgba(251,191,36,0.4)', background: 'rgba(251,191,36,0.08)' }}>
+          ⚠️ <b>Not protected.</b> This link has no article text, so the embed can only hide words that are
+          already in your page. Anyone can read them in the page source.{' '}
+          <a href={`/dashboard/edit/${link.id}`} style={{ color: 'var(--accent)' }}>Add the paid text under “Article”</a> to protect it.
+        </div>
+      )}
+
       {/* Configuration */}
       <div className="glass" style={{ padding: '1.25rem' }}>
         <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.85rem' }}>
@@ -80,12 +98,12 @@ export default function EmbedTester({ link }: { link: Link }) {
               placeholder="The Daily Ledger"
             />
           )}
-          <TextField
+          {!link.hasArticle && <TextField
             label="Preview words shown free"
             value={String(previewWords)}
             onChange={(v) => setPreviewWords(Math.max(20, Math.min(500, parseInt(v) || 80)))}
             type="number"
-          />
+          />}
         </div>
       </div>
 
@@ -178,7 +196,7 @@ export default function EmbedTester({ link }: { link: Link }) {
 
 function buildSnippet(p: {
   linkId: string; price: string; title: string; mode: Mode; publication: string;
-  previewWords: number; origin: string;
+  previewWords: number; secure: boolean; origin: string;
 }) {
   const attrs: string[] = [
     'class="pico-paywall"',
@@ -187,8 +205,8 @@ function buildSnippet(p: {
     `data-link-id="${p.linkId}"`,
     `data-price="${p.price}"`,
     `data-title="${escapeAttr(p.title)}"`,
-    'data-preview-selector="#article-body"',
-    `data-preview-words="${p.previewWords}"`,
+    p.secure ? 'data-article' : 'data-preview-selector="#article-body"',
+    p.secure ? '' : `data-preview-words="${p.previewWords}"`,
   ].filter(Boolean);
 
   return [
@@ -202,7 +220,7 @@ function buildSnippet(p: {
 
 function buildStandaloneHtml(p: {
   linkId: string; price: string; title: string; mode: Mode; publication: string;
-  previewWords: number; origin: string;
+  previewWords: number; secure: boolean; origin: string;
 }) {
   // Self-contained article a publisher can open locally to verify the
   // paywall flow against their real link id. The article copy is filler
@@ -229,13 +247,13 @@ function buildStandaloneHtml(p: {
     <h1>${escapeHtml(p.title)}</h1>
     <p class="byline">By Demo Reporter · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
 
-    <div id="article-body">
+    <div id="article-body">${p.secure ? '\n      <p>This is the free preview. The rest of the article is not in this file: open the page source and check.</p>' : `
       <p>The Crown and Cushion served its last pint on Tuesday after 174 years on Stationer's Row. For most of those years it was where the town met itself — for elections, for funerals, for arguments about the football. Last week, quietly, it became a Tesco Express.</p>
       <p>I sat at the bar with John, the publican who took over from his father in 1998, on the morning the brewery told him to close. He was crying, but he was also angry — and not at the brewery.</p>
       <p>"They didn't kill us," he said. "We were dying for ten years. The brewery just signed the papers." What killed the pub, John explained, was the slow erosion of community itself — and a parking restriction the council introduced in 2019 that nobody fought against because the meetings were buried in a PDF agenda that nobody read.</p>
       <p>This is the third pub on this street to close in eighteen months. Across the borough, twenty-two have shut since 2020. The pattern is consistent: not financial collapse, but slow strangulation by a thousand small decisions made in rooms that the public stopped attending.</p>
       <p>I went to the council meeting where the 2019 parking change was approved. The room was empty except for a planning officer, three councillors, and me. The motion passed in four minutes. The next morning the Crown lost half its evening trade.</p>
-      <p>This is the story I want to tell more of. It costs me, a freelance reporter, about £180 in time to attend a single council meeting and verify what was said against the planning record. A subscription model never works for this kind of work — readers want one piece, not a relationship.</p>
+      <p>This is the story I want to tell more of. It costs me, a freelance reporter, about £180 in time to attend a single council meeting and verify what was said against the planning record. A subscription model never works for this kind of work — readers want one piece, not a relationship.</p>`}
     </div>
 
     ${buildSnippet({ ...p }).split('\n').filter(l => !l.startsWith('<!--')).join('\n    ')}

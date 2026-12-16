@@ -22,7 +22,7 @@ export default function EmbedIntegrationPage(props: { params: Promise<{ id: stri
 
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [link, setLink] = useState<{ id: string; title: string; price: string; type: string | null } | null>(null);
+  const [link, setLink] = useState<{ id: string; title: string; price: string; type: string | null; siteOrigin: string | null; hasArticle: boolean } | null>(null);
 
   const userId = session?.user?.id;
 
@@ -38,6 +38,8 @@ export default function EmbedIntegrationPage(props: { params: Promise<{ id: stri
           title: r.link.title,
           price: r.link.price,
           type: r.link.type,
+          siteOrigin: r.link.siteOrigin,
+          hasArticle: Boolean(r.link.articleBody),
         });
       } else {
         setNotFound(true);
