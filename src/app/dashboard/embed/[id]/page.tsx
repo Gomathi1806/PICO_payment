@@ -30,7 +30,7 @@ export default function EmbedIntegrationPage(props: { params: Promise<{ id: stri
     if (!userId) return;
     let cancelled = false;
     (async () => {
-      const r = await getPicoLinkForOwner(linkId, userId);
+      const r = await getPicoLinkForOwner(linkId);
       if (cancelled) return;
       if (r.success && r.link) {
         setLink({

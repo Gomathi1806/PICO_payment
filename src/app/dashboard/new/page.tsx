@@ -79,7 +79,6 @@ export default function CreateNewLink() {
       price,
       contentUrl: contentUrl.trim() || undefined,
       type,
-      creatorId: userId,
     });
 
     if (result.success) {

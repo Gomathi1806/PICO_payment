@@ -12,7 +12,7 @@ import GiveawayButton from '@/components/GiveawayButton';
 import LegalFooter from '@/components/LegalFooter';
 import TrustStrip from '@/components/TrustStrip';
 import { calculateFeeBps } from '@/lib/constants';
-import { getUserById, updateWalletAddress } from '@/app/actions/auth';
+import { getCurrentUser, updateWalletAddress } from '@/app/actions/auth';
 import { PicoLink } from '@/db/schema';
 
 function timeAgo(date: Date): string {
@@ -52,22 +52,22 @@ export default function CreatorDashboard() {
       setLoading(true);
 
       // Fetch user to get wallet address
-      const userResult = await getUserById(userId);
+      const userResult = await getCurrentUser();
       if (userResult.success && userResult.user) {
         setWalletAddress(userResult.user.walletAddress);
       }
 
       // Fetch links
-      const linksResult = await getPicoLinks(userId);
+      const linksResult = await getPicoLinks();
       if (linksResult.success) {
         setItems(linksResult.links || []);
       }
 
       // Fetch earnings, per-link stats, recent activity, GBP rate in parallel
       const [earningsResult, statsResult, activityResult, rateResult] = await Promise.all([
-        getCreatorEarnings(userId),
-        getPerLinkStats(userId),
-        getRecentActivity(userId, 10),
+        getCreatorEarnings(),
+        getPerLinkStats(),
+        getRecentActivity(10),
         getUSDCtoGBP(),
       ]);
 
@@ -88,7 +88,7 @@ export default function CreatorDashboard() {
   useEffect(() => {
     if (isConnected && address && userId && isConnectingWallet) {
       const saveWallet = async () => {
-        await updateWalletAddress(userId, address);
+        await updateWalletAddress(address);
         setWalletAddress(address);
         setIsConnectingWallet(false);
       };
@@ -345,7 +345,7 @@ export default function CreatorDashboard() {
                     >
                       🔗 Copy Link
                     </button>
-                    {userId && <GiveawayButton linkId={item.id} creatorId={userId} />}
+                    {userId && <GiveawayButton linkId={item.id} />}
                   </div>
                 </div>
               );

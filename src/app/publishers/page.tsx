@@ -18,7 +18,7 @@ const EMBED_SNIPPET = `<!-- Place where you want the paywall -->
 </div>
 
 <!-- Place once near </body> -->
-<script src="https://pico.link/embed.js" async></script>`;
+<script src="https://picomicropay.nl/embed.js" async></script>`;
 
 export default function PublishersPage() {
   return (
@@ -220,7 +220,7 @@ export default function PublishersPage() {
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem', maxWidth: '480px', margin: '0 auto 1.5rem', lineHeight: 1.5 }}>
           We&apos;re hand-onboarding our first 10 publishers. Tell us about your newsletter / publication and we&apos;ll get you live this week with zero fee for the first 3 months.
         </p>
-        <a href="mailto:hello@pico.link?subject=Pico%20founding%20publisher%20%E2%80%94%20%5Byour%20publication%5D&body=Hi%2C%0A%0AI%20publish%20%5Bname%5D%20with%20%5BX%5D%20readers%2C%20mostly%20about%20%5Btopic%5D.%20My%20current%20paywall%2Fmonetisation%20is%20%5BStripe%2FPatreon%2FNone%5D.%20I%27d%20like%20to%20try%20Pico%20for%20%5Buse%20case%5D.%0A%0ASite%3A%20%5Burl%5D%0AAvailable%3A%20%5Bdates%2Ftimes%5D%0A%0AThanks!"
+        <a href="mailto:hello@picomicropay.nl?subject=Pico%20founding%20publisher%20%E2%80%94%20%5Byour%20publication%5D&body=Hi%2C%0A%0AI%20publish%20%5Bname%5D%20with%20%5BX%5D%20readers%2C%20mostly%20about%20%5Btopic%5D.%20My%20current%20paywall%2Fmonetisation%20is%20%5BStripe%2FPatreon%2FNone%5D.%20I%27d%20like%20to%20try%20Pico%20for%20%5Buse%20case%5D.%0A%0ASite%3A%20%5Burl%5D%0AAvailable%3A%20%5Bdates%2Ftimes%5D%0A%0AThanks!"
            className="btn btn-primary" style={{ padding: '0.85rem 1.5rem', fontSize: '0.9rem', textDecoration: 'none' }}>
           Email us to get started
         </a>

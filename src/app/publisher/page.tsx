@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import LegalFooter from '@/components/LegalFooter';
-import { getUserById } from '@/app/actions/auth';
+import { getCurrentUser } from '@/app/actions/auth';
 import { getWidgetStatsForOwner, type WidgetStat } from '@/app/actions/widgets';
 
 /**
@@ -35,7 +35,7 @@ export default function PublisherDashboard() {
     (async () => {
       setLoading(true);
       const [user, widgetsRes] = await Promise.all([
-        getUserById(userId),
+        getCurrentUser(),
         getWidgetStatsForOwner(),
       ]);
       if (user.success && user.user) setHandle(user.user.handle);

@@ -4,6 +4,8 @@ import { db } from '@/db';
 import { users, USER_ROLES, type UserRole } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
+import { isAddress } from 'viem';
+import { currentUserId } from '@/lib/session';
 
 export async function registerUser(data: {
   email: string;
@@ -97,8 +99,12 @@ export async function getHomeRouteForUser(userId: string): Promise<string> {
   }
 }
 
-export async function updateWalletAddress(userId: string, walletAddress: string) {
+export async function updateWalletAddress(walletAddress: string) {
   try {
+    const userId = await currentUserId();
+    if (!userId) return { success: false, error: 'Please log in again.' };
+    if (!isAddress(walletAddress)) return { success: false, error: 'That is not a valid wallet address.' };
+
     await db
       .update(users)
       .set({ walletAddress })
@@ -111,21 +117,17 @@ export async function updateWalletAddress(userId: string, walletAddress: string)
   }
 }
 
-export async function getUserById(userId: string) {
+/** The signed-in user's own profile. Never returns the password hash. */
+export async function getCurrentUser() {
   try {
+    const userId = await currentUserId();
+    if (!userId) return { success: false, user: null };
+
     const user = await db.query.users.findFirst({
       where: eq(users.id, userId),
+      columns: { id: true, handle: true, walletAddress: true, role: true },
     });
-    
-    if (!user) return { success: true, user: null };
-
-    // Convert Date object to ISO string to prevent client-side serialization errors
-    const serializedUser = {
-      ...user,
-      createdAt: user.createdAt ? user.createdAt.toISOString() : null,
-    };
-
-    return { success: true, user: serializedUser };
+    return { success: true, user: user ?? null };
   } catch (error) {
     console.error('Failed to fetch user:', error);
     return { success: false, user: null };

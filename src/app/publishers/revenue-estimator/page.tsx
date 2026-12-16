@@ -57,7 +57,7 @@ export default function RevenueEstimatorPage() {
               Try the demo article →
             </Link>
             <a
-              href="mailto:newsrooms@pico.link?subject=Pico%20revenue%20estimator%20%E2%80%94%20%5Bpublication%5D"
+              href="mailto:newsrooms@picomicropay.nl?subject=Pico%20revenue%20estimator%20%E2%80%94%20%5Bpublication%5D"
               className="btn btn-secondary"
               style={{ padding: '0.8rem 1.4rem', fontSize: '0.85rem', textDecoration: 'none' }}
             >

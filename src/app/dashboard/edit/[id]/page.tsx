@@ -46,7 +46,7 @@ export default function EditPicoLink(props: { params: Promise<{ id: string }> })
     if (!userId) return;
     let cancelled = false;
     (async () => {
-      const r = await getPicoLinkForOwner(linkId, userId);
+      const r = await getPicoLinkForOwner(linkId);
       if (cancelled) return;
       if (r.success && r.link) {
         setTitle(r.link.title || '');
@@ -78,7 +78,6 @@ export default function EditPicoLink(props: { params: Promise<{ id: string }> })
     setIsSaving(true);
     const r = await updatePicoLink({
       linkId,
-      creatorId: userId,
       title,
       description,
       price,

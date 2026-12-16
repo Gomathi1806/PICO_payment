@@ -8,7 +8,7 @@ import { createGiveaway } from '@/app/actions/giftcards';
  * Generates a shareable /claim/<code> link redeemable `quantity` times
  * (once per wallet). No money moves — the creator forgoes revenue.
  */
-export default function GiveawayButton({ linkId, creatorId }: { linkId: string; creatorId: string }) {
+export default function GiveawayButton({ linkId }: { linkId: string }) {
   const [busy, setBusy] = useState(false);
   const [claimUrl, setClaimUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -16,7 +16,7 @@ export default function GiveawayButton({ linkId, creatorId }: { linkId: string; 
   const handleGenerate = async () => {
     setBusy(true);
     try {
-      const res = await createGiveaway({ creatorId, linkId, quantity: 10 });
+      const res = await createGiveaway({ linkId, quantity: 10 });
       if (res.success && res.claimUrl) {
         const full = `${window.location.origin}${res.claimUrl}`;
         setClaimUrl(full);

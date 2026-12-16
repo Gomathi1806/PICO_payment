@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { settleCreatorPromos } from '@/app/actions/settlement';
+import { settleCreatorPromos } from '@/lib/settlement';
 
 // Daily creator settlement. Vercel Cron calls this with the
 // Authorization: Bearer <CRON_SECRET> header (configured in vercel.json
@@ -9,7 +9,8 @@ export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   const auth = req.headers.get('authorization');
 
-  if (secret && auth !== `Bearer ${secret}`) {
+  // Fail closed: with no CRON_SECRET configured, nobody may trigger payouts.
+  if (!secret || auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

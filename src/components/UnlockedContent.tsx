@@ -19,7 +19,7 @@ interface Props {
 export default function UnlockedContent({ url, linkId, linkTitle }: Props) {
   const detected = detectContent(url);
 
-  const reportMailto = `mailto:hello@pico.link?subject=${encodeURIComponent(
+  const reportMailto = `mailto:hello@picomicropay.nl?subject=${encodeURIComponent(
     `Broken Pico link: ${linkId}`,
   )}&body=${encodeURIComponent(
     `Hi Pico team,\n\nThe content for the link below seems broken or inaccessible:\n\nLink ID: ${linkId}\n${

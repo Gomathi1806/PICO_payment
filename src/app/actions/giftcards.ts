@@ -3,59 +3,23 @@
 import { db } from '@/db';
 import { picoLinks, users, giftCards, giftCardRedemptions } from '@/db/schema';
 import { and, eq, gte, sql } from 'drizzle-orm';
-import { createPublicClient, http, parseUnits, parseAbiItem, parseEventLogs } from 'viem';
-import { base } from 'viem/chains';
 import { randomBytes } from 'crypto';
-import { USDC_MAINNET_ADDRESS, PICO_TREASURY_ADDRESS, splitFee } from '@/lib/constants';
-
-const RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
+import { currentUserId } from '@/lib/session';
+import { creatorUnitsFor, isTxSpentElsewhere, verifyUsdcPayment } from '@/lib/verify-payment';
+import { giftScope, type PaymentProof } from '@/lib/payment-proof';
 
 // Guardrails for the Pico-funded free unlock (when enabled): only cheap
 // items qualify, and a daily budget caps how much float can be spent.
 const FREE_UNLOCK_MAX_PRICE = Number(process.env.NEXT_PUBLIC_FREE_UNLOCK_MAX_PRICE || '1.00');
 const FREE_UNLOCK_DAILY_BUDGET = Number(process.env.FREE_UNLOCK_DAILY_BUDGET || '50.00');
-const TRANSFER_EVENT = parseAbiItem(
-  'event Transfer(address indexed from, address indexed to, uint256 value)',
-);
 
-// Pico-funded free first unlock is OFF by default (launch = Option 1:
-// creator giveaways + fan gifts only, which cost Pico nothing and need
-// no treasury payouts). Flip NEXT_PUBLIC_ENABLE_FREE_FIRST_UNLOCK=true
-// later to switch the welcome voucher on.
-const FREE_FIRST_UNLOCK_ENABLED =
-  process.env.NEXT_PUBLIC_ENABLE_FREE_FIRST_UNLOCK === 'true';
+// The Pico-funded free first unlock is withdrawn. A constant, not an env
+// read: anyone could claim it repeatedly with made-up wallet addresses.
+const FREE_FIRST_UNLOCK_ENABLED: boolean = false;
 
 // Short, unguessable, URL-safe coupon code.
 function genCode(): string {
   return randomBytes(9).toString('base64url'); // ~12 chars
-}
-
-// Confirm an on-chain USDC payment of >= `amount` to `recipient` in tx.
-// Used when a fan funds a gift card — the money goes straight to the
-// creator, and we only mint the voucher once we've verified it landed.
-async function verifyUsdcPayment(
-  txHash: string,
-  recipient: string,
-  minUnits: bigint,
-): Promise<boolean> {
-  try {
-    const client = createPublicClient({ chain: base, transport: http(RPC_URL) });
-    const receipt = await client.getTransactionReceipt({ hash: txHash as `0x${string}` });
-    if (receipt.status !== 'success') return false;
-
-    const logs = parseEventLogs({ abi: [TRANSFER_EVENT], logs: receipt.logs });
-    const need = minUnits;
-
-    return logs.some((l) => {
-      const sameToken = l.address.toLowerCase() === USDC_MAINNET_ADDRESS.toLowerCase();
-      const toCreator = (l.args.to as string).toLowerCase() === recipient.toLowerCase();
-      const enough = (l.args.value as bigint) >= need;
-      return sameToken && toCreator && enough;
-    });
-  } catch (error) {
-    console.error('[giftcards] verifyUsdcPayment failed:', error);
-    return false;
-  }
 }
 
 /**
@@ -219,48 +183,51 @@ export async function getGiftCardInfo(code: string) {
 
 /**
  * FAN GIFT — a fan pre-pays the creator on-chain, then we mint a shareable
- * voucher. The money already went creator-direct (verified here); Pico
- * just issues the code. Scope is one creator's content.
+ * voucher for that link. The money already went creator-direct (verified
+ * here); Pico just issues the code. One payment mints one code: calling
+ * again with the same proof returns the same code.
  */
 export async function buyGiftCard(data: {
-  scopeType: 'creator' | 'link';
-  scopeId: string;
-  totalValue: string;        // USDC the fan paid
+  linkId: string;
+  quantity: number;
   fundingTx: string;         // the fan's on-chain payment to the creator
   funderAddress: string;
+  proof: PaymentProof;
 }) {
   try {
-    const { scopeType, scopeId, totalValue, fundingTx, funderAddress } = data;
-    if (!scopeId || !totalValue || !fundingTx) {
-      return { success: false, error: 'Missing gift details.' };
+    const { linkId, quantity, funderAddress, proof } = data;
+    const fundingTx = String(data.fundingTx).toLowerCase();
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+      return { success: false, error: 'Choose between 1 and 100 unlocks.' };
     }
 
-    // Resolve the creator wallet that should have been paid.
-    let creatorId = scopeId;
-    if (scopeType === 'link') {
-      const link = await db.query.picoLinks.findFirst({ where: eq(picoLinks.id, scopeId) });
-      if (!link) return { success: false, error: 'Link not found.' };
-      creatorId = link.creatorId;
-    }
-    const creator = await db.query.users.findFirst({ where: eq(users.id, creatorId) });
+    const link = await db.query.picoLinks.findFirst({ where: eq(picoLinks.id, linkId) });
+    if (!link) return { success: false, error: 'Link not found.' };
+    const creator = await db.query.users.findFirst({ where: eq(users.id, link.creatorId) });
     if (!creator?.walletAddress) {
       return { success: false, error: 'Creator has no wallet set up.' };
     }
 
-    // Verify the fan actually paid the creator on-chain before minting.
-    // When the platform fee is enabled, the creator receives the 95%
-    // share (Pico's 5% goes to the treasury in a separate transfer), so
-    // we verify against the creator's expected amount, not the gross.
-    const totalUnits = parseUnits(totalValue, 6);
-    const treasuryEnabled =
-      PICO_TREASURY_ADDRESS !== '0x0000000000000000000000000000000000000000';
-    const expectedCreatorUnits = treasuryEnabled
-      ? splitFee(totalUnits, Number(totalValue)).creatorAmount
-      : totalUnits;
+    // The total comes from the link's own price, never from the caller.
+    const totalValue = (Number(link.price) * quantity).toFixed(2);
+    const result = await verifyUsdcPayment({
+      txHash: fundingTx,
+      payer: funderAddress,
+      recipient: creator.walletAddress,
+      units: creatorUnitsFor(totalValue),
+      scope: giftScope(linkId),
+      proof,
+    });
+    if (!result.ok) {
+      return { success: false, reason: result.reason, error: 'Could not verify your payment on-chain yet.' };
+    }
 
-    const paid = await verifyUsdcPayment(fundingTx, creator.walletAddress, expectedCreatorUnits);
-    if (!paid) {
-      return { success: false, error: 'Could not verify your payment on-chain yet.' };
+    const existing = await db.query.giftCards.findFirst({ where: eq(giftCards.fundingTx, fundingTx) });
+    if (await isTxSpentElsewhere(fundingTx, { giftCardId: existing?.id ?? null })) {
+      return { success: false, reason: 'invalid' as const, error: 'This payment was already used.' };
+    }
+    if (existing?.code) {
+      return { success: true, code: existing.code, claimUrl: `/claim/${existing.code}` };
     }
 
     const code = genCode();
@@ -269,8 +236,8 @@ export async function buyGiftCard(data: {
       kind: 'gift',
       funderType: 'fan',
       funderId: funderAddress,
-      scopeType,
-      scopeId,
+      scopeType: 'link',
+      scopeId: linkId,
       totalValue,
       remaining: totalValue,
       prefunded: true,        // creator already paid → redemptions need no settlement
@@ -293,12 +260,13 @@ export async function buyGiftCard(data: {
  * `quantity` times (once per wallet).
  */
 export async function createGiveaway(data: {
-  creatorId: string;
   linkId: string;
   quantity: number;
 }) {
   try {
-    const { creatorId, linkId, quantity } = data;
+    const { linkId, quantity } = data;
+    const creatorId = await currentUserId();
+    if (!creatorId) return { success: false, error: 'Please log in again.' };
     const link = await db.query.picoLinks.findFirst({ where: eq(picoLinks.id, linkId) });
     if (!link) return { success: false, error: 'Link not found.' };
     if (link.creatorId !== creatorId) {

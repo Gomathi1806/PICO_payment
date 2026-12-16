@@ -33,12 +33,12 @@ export default function EmbedTester({ link }: { link: Link }) {
 
   const snippet = useMemo(() => buildSnippet({
     linkId: link.id, price: link.price, title: link.title,
-    mode, publication, previewWords, origin: origin || 'https://pico.link',
+    mode, publication, previewWords, origin: origin || 'https://picomicropay.nl',
   }), [link, mode, publication, previewWords, origin]);
 
   const fullPage = useMemo(() => buildStandaloneHtml({
     linkId: link.id, price: link.price, title: link.title,
-    mode, publication, previewWords, origin: origin || 'https://pico.link',
+    mode, publication, previewWords, origin: origin || 'https://picomicropay.nl',
   }), [link, mode, publication, previewWords, origin]);
 
   const copy = (text: string) => navigator.clipboard.writeText(text);
@@ -315,8 +315,8 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
     substack: [
       'Substack\'s standard editor blocks <script> tags — embed.js will not run.',
       'Workaround 1: use Substack\'s Custom Domain feature with a wrapper page that includes the script.',
-      'Workaround 2: link readers to a Pico unlock page directly (pico.link/p/your-id) from inside your Substack post.',
-      'A native Substack integration is on our roadmap — email hello@pico.link to be added to the beta.',
+      'Workaround 2: link readers to a Pico unlock page directly (picomicropay.nl/p/your-id) from inside your Substack post.',
+      'A native Substack integration is on our roadmap — email hello@picomicropay.nl to be added to the beta.',
     ],
   };
   return (

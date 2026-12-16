@@ -10,7 +10,7 @@
  *        data-preview-selector="#article-body"
  *        data-preview-words="100">
  *   </div>
- *   <script src="https://pico.link/embed.js" async></script>
+ *   <script src="https://picomicropay.nl/embed.js" async></script>
  *
  * Payment is settled via the x402 protocol against Pico's facilitator
  * endpoint. On every page load the embed first tries a plain GET against
@@ -30,7 +30,7 @@
     return s[s.length - 1];
   })();
   var ORIGIN = (function () {
-    try { return new URL(SCRIPT.src).origin; } catch (_) { return 'https://pico.link'; }
+    try { return new URL(SCRIPT.src).origin; } catch (_) { return 'https://picomicropay.nl'; }
   })();
 
   var STORAGE_PREFIX = 'pico_unlocked_';

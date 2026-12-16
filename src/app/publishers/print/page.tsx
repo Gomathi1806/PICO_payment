@@ -20,7 +20,7 @@ const EMBED_SNIPPET = `<!-- One block where you want the paywall -->
 </div>
 
 <!-- Once, near </body> -->
-<script src="https://pico.link/embed.js" async></script>`;
+<script src="https://picomicropay.nl/embed.js" async></script>`;
 
 // Editorial palette: warm off-white, deep ink, restrained accents.
 // No emojis in copy, serif body, sans-serif eyebrow labels.
@@ -107,7 +107,7 @@ export default function PrintPublishersPage() {
         </p>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
           <a
-            href="mailto:newsrooms@pico.link?subject=Pico%20for%20our%20newsroom"
+            href="mailto:newsrooms@picomicropay.nl?subject=Pico%20for%20our%20newsroom"
             style={{
               display: 'inline-block',
               background: editorialInk,
@@ -404,7 +404,7 @@ export default function PrintPublishersPage() {
           Zero Pico fee for the first three months. Free integration call. Direct line to the founder for the first week. We&apos;re looking for one local UK title, one specialist trade publication, and three independent journalists or Substacks with at least 1,000 readers.
         </p>
         <a
-          href="mailto:newsrooms@pico.link?subject=Pilot%20interest%20%E2%80%94%20%5Bpublication%5D&body=Publication%3A%20%5B%5D%0AAudience%20size%3A%20%5B%5D%0ACurrent%20monetisation%3A%20%5B%5D%0AWhy%20Pico%3A%20%5B%5D"
+          href="mailto:newsrooms@picomicropay.nl?subject=Pilot%20interest%20%E2%80%94%20%5Bpublication%5D&body=Publication%3A%20%5B%5D%0AAudience%20size%3A%20%5B%5D%0ACurrent%20monetisation%3A%20%5B%5D%0AWhy%20Pico%3A%20%5B%5D"
           style={{
             display: 'inline-block',
             background: editorialBg,

@@ -2,24 +2,48 @@
 
 import { db } from '@/db';
 import { picoLinks, users, payments } from '@/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { currentUserId } from '@/lib/session';
+import { creatorUnitsFor, isTxSpentElsewhere, verifyUsdcPayment } from '@/lib/verify-payment';
+import { unlockScope, type PaymentProof } from '@/lib/payment-proof';
+
+const LOGIN_AGAIN = 'Please log in again.';
+
+/** Only web links: a `javascript:` URL would run in the buyer's browser. */
+function cleanContentUrl(raw: string | undefined): { ok: boolean; url: string | null } {
+  const value = raw?.trim();
+  if (!value) return { ok: true, url: null };
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`);
+    return { ok: url.protocol === 'https:' || url.protocol === 'http:', url: url.href };
+  } catch {
+    return { ok: false, url: null };
+  }
+}
+
+const isValidPrice = (price: string) => /^\d{1,8}(\.\d{1,2})?$/.test(price) && Number(price) > 0;
 
 export async function createPicoLink(data: {
   title: string;
   description: string;
   price: string;
-  creatorId: string;
   contentUrl?: string;
   type?: string;
 }) {
   try {
+    const creatorId = await currentUserId();
+    if (!creatorId) return { success: false, error: LOGIN_AGAIN };
+    if (!isValidPrice(data.price)) return { success: false, error: 'Enter a price above zero, like 0.50.' };
+    const content = cleanContentUrl(data.contentUrl);
+    if (!content.ok) return { success: false, error: 'The content URL must be a web link.' };
+
     const result = await db.insert(picoLinks).values({
       title: data.title,
       description: data.description,
       price: data.price,
-      creatorId: data.creatorId,
-      contentUrl: data.contentUrl || null,
+      creatorId,
+      contentUrl: content.url,
       type: data.type || 'PDF',
     }).returning({ id: picoLinks.id });
 
@@ -32,10 +56,11 @@ export async function createPicoLink(data: {
 }
 
 // Owner-only fetch — includes contentUrl so creators can edit it.
-// Verifies the link belongs to the requesting creatorId before
-// returning anything, to prevent IDOR (one creator reading another's URLs).
-export async function getPicoLinkForOwner(linkId: string, creatorId: string) {
+// Ownership is checked against the session, never a caller-supplied id.
+export async function getPicoLinkForOwner(linkId: string) {
   try {
+    const creatorId = await currentUserId();
+    if (!creatorId) return { success: false, link: null };
     const link = await db.query.picoLinks.findFirst({
       where: (picoLinks, { and, eq }) => and(
         eq(picoLinks.id, linkId),
@@ -61,7 +86,6 @@ export async function getPicoLinkForOwner(linkId: string, creatorId: string) {
 // guess another link's UUID.
 export async function updatePicoLink(data: {
   linkId: string;
-  creatorId: string;
   title?: string;
   description?: string;
   price?: string;
@@ -69,11 +93,19 @@ export async function updatePicoLink(data: {
   type?: string;
 }) {
   try {
+    const creatorId = await currentUserId();
+    if (!creatorId) return { success: false, error: LOGIN_AGAIN };
+    if (data.price !== undefined && !isValidPrice(data.price)) {
+      return { success: false, error: 'Enter a price above zero, like 0.50.' };
+    }
+    const content = cleanContentUrl(data.contentUrl);
+    if (!content.ok) return { success: false, error: 'The content URL must be a web link.' };
+
     const updateValues: Record<string, unknown> = {};
     if (data.title !== undefined) updateValues.title = data.title;
     if (data.description !== undefined) updateValues.description = data.description;
     if (data.price !== undefined) updateValues.price = data.price;
-    if (data.contentUrl !== undefined) updateValues.contentUrl = data.contentUrl || null;
+    if (data.contentUrl !== undefined) updateValues.contentUrl = content.url;
     if (data.type !== undefined) updateValues.type = data.type;
 
     if (Object.keys(updateValues).length === 0) {
@@ -83,7 +115,7 @@ export async function updatePicoLink(data: {
     const result = await db
       .update(picoLinks)
       .set(updateValues)
-      .where(sql`${picoLinks.id} = ${data.linkId} AND ${picoLinks.creatorId} = ${data.creatorId}`)
+      .where(sql`${picoLinks.id} = ${data.linkId} AND ${picoLinks.creatorId} = ${creatorId}`)
       .returning({ id: picoLinks.id });
 
     if (!result.length) {
@@ -99,8 +131,11 @@ export async function updatePicoLink(data: {
   }
 }
 
-export async function getPicoLinks(creatorId: string) {
+export async function getPicoLinks() {
   try {
+    const creatorId = await currentUserId();
+    if (!creatorId) return { success: false, links: [] };
+
     const links = await db.query.picoLinks.findMany({
       where: (picoLinks, { eq }) => eq(picoLinks.creatorId, creatorId),
       orderBy: (picoLinks, { desc }) => [desc(picoLinks.createdAt)],
@@ -120,8 +155,7 @@ export async function getPicoLinks(creatorId: string) {
 }
 
 // Public lookup for the unlock page. Must NEVER include contentUrl —
-// the gated content is fetched separately via getUnlockedContent only
-// after the caller proves they paid. Also strips URLs from the
+// confirmPayment returns that, only after the caller proves they paid. Also strips URLs from the
 // description as defence-in-depth in case the creator mispasted the
 // gated link into the teaser field.
 export async function getPicoLinkById(id: string) {
@@ -132,7 +166,7 @@ export async function getPicoLinkById(id: string) {
 
     if (!link) return { success: true, link: null };
 
-    const { contentUrl: _hidden, description, ...safe } = link;
+    const { contentUrl: _hidden, creatorId: _creator, description, ...safe } = link;
     const sanitizedDescription = stripUrls(description || '');
 
     return {
@@ -146,57 +180,6 @@ export async function getPicoLinkById(id: string) {
   } catch (error) {
     console.error('Failed to fetch pico link:', error);
     return { success: false, link: null };
-  }
-}
-
-// Returns the gated contentUrl only if a payment record exists for this
-// link with a matching txHash and payer address. This is a defence-in-
-// depth check, not a full chain verification — a real attacker would
-// need to know a valid (txHash, payerAddress) pair, which only the
-// actual paying wallet receives back from writeContractAsync.
-export async function getUnlockedContent(
-  linkId: string,
-  txHash: string,
-  payerAddress: string,
-) {
-  try {
-    if (!payerAddress) return { success: false, contentUrl: null };
-
-    // Access is granted by EITHER a matching paid payment OR a redeemed
-    // gift-card voucher for this link + redeemer. Paid flow unchanged.
-    let granted = false;
-
-    if (txHash) {
-      const payment = await db.query.payments.findFirst({
-        where: (payments, { and, eq }) => and(
-          eq(payments.linkId, linkId),
-          eq(payments.txHash, txHash),
-          eq(payments.payerAddress, payerAddress),
-        ),
-      });
-      if (payment) granted = true;
-    }
-
-    if (!granted) {
-      const redemption = await db.query.giftCardRedemptions.findFirst({
-        where: (r, { and, eq }) => and(
-          eq(r.linkId, linkId),
-          eq(r.redeemerId, payerAddress),
-        ),
-      });
-      if (redemption) granted = true;
-    }
-
-    if (!granted) return { success: false, contentUrl: null };
-
-    const link = await db.query.picoLinks.findFirst({
-      where: (picoLinks, { eq }) => eq(picoLinks.id, linkId),
-    });
-
-    return { success: true, contentUrl: link?.contentUrl ?? null };
-  } catch (error) {
-    console.error('Failed to fetch unlocked content:', error);
-    return { success: false, contentUrl: null };
   }
 }
 
@@ -232,30 +215,60 @@ export async function getCreatorWalletByLinkId(linkId: string) {
   }
 }
 
-// Record a successful payment
-export async function recordPayment(data: {
+/**
+ * The only way a direct checkout unlocks content. Confirms on Base that
+ * the caller paid this link's creator the full price, records the sale
+ * once, and returns the gated URL. Safe to call again with the same
+ * proof: that is how a buyer re-opens what they bought.
+ */
+export async function confirmPayment(data: {
   linkId: string;
   txHash: string;
   payerAddress: string;
-  amount: string;
-}) {
+  proof: PaymentProof;
+}): Promise<
+  | { success: true; contentUrl: string | null }
+  | { success: false; reason: 'invalid' | 'pending' | 'needs-signature' }
+> {
   try {
-    await db.insert(payments).values({
-      linkId: data.linkId,
-      txHash: data.txHash,
-      payerAddress: data.payerAddress,
-      amount: data.amount,
+    const { linkId, payerAddress, proof } = data;
+    const txHash = String(data.txHash).toLowerCase();
+
+    const link = await db.query.picoLinks.findFirst({ where: eq(picoLinks.id, linkId) });
+    if (!link) return { success: false, reason: 'invalid' };
+    const creator = await db.query.users.findFirst({ where: eq(users.id, link.creatorId) });
+    if (!creator?.walletAddress) return { success: false, reason: 'invalid' };
+
+    const result = await verifyUsdcPayment({
+      txHash,
+      payer: payerAddress,
+      recipient: creator.walletAddress,
+      units: creatorUnitsFor(link.price),
+      scope: unlockScope(linkId),
+      proof,
     });
-    return { success: true };
+    if (!result.ok) return { success: false, reason: result.reason };
+    if (await isTxSpentElsewhere(txHash, { linkId })) return { success: false, reason: 'invalid' };
+
+    const recorded = await db.query.payments.findFirst({
+      where: and(eq(payments.linkId, linkId), eq(payments.txHash, txHash)),
+    });
+    if (!recorded) {
+      await db.insert(payments).values({ linkId, txHash, payerAddress, amount: link.price });
+    }
+    return { success: true, contentUrl: link.contentUrl ?? null };
   } catch (error) {
-    console.error('Failed to record payment:', error);
-    return { success: false };
+    console.error('Failed to confirm payment:', error);
+    return { success: false, reason: 'pending' };
   }
 }
 
 // Get total earnings for a creator
-export async function getCreatorEarnings(creatorId: string) {
+export async function getCreatorEarnings() {
   try {
+    const creatorId = await currentUserId();
+    if (!creatorId) return { success: false, totalEarnings: '0.00', totalSales: 0 };
+
     const result = await db
       .select({
         total: sql<string>`COALESCE(SUM(${payments.amount}), '0.00')`,
@@ -292,8 +305,11 @@ export async function getLinkSalesCount(linkId: string) {
 }
 
 // Per-link aggregate stats (sales count + total earned) for a creator's dashboard.
-export async function getPerLinkStats(creatorId: string) {
+export async function getPerLinkStats() {
   try {
+    const creatorId = await currentUserId();
+    if (!creatorId) return { success: false, stats: {} };
+
     const rows = await db
       .select({
         linkId: payments.linkId,
@@ -317,8 +333,11 @@ export async function getPerLinkStats(creatorId: string) {
 }
 
 // Recent payments for the activity feed (last 10 by default).
-export async function getRecentActivity(creatorId: string, limit = 10) {
+export async function getRecentActivity(limit = 10) {
   try {
+    const creatorId = await currentUserId();
+    if (!creatorId) return { success: false, activity: [] };
+
     const rows = await db
       .select({
         id: payments.id,

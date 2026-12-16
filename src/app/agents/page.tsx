@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import LegalFooter from '@/components/LegalFooter';
-import { getUserById } from '@/app/actions/auth';
+import { getCurrentUser } from '@/app/actions/auth';
 
 /**
  * /agents — the developer & agentic-platform dashboard.
@@ -39,7 +39,7 @@ export default function AgentsDashboard() {
   useEffect(() => {
     if (!userId) return;
     (async () => {
-      const user = await getUserById(userId);
+      const user = await getCurrentUser();
       if (user.success && user.user) setHandle(user.user.handle);
       setLoading(false);
     })();
@@ -65,11 +65,11 @@ const account = privateKeyToAccount(process.env.AGENT_PRIVATE_KEY);
 const fetchWithPayment = wrapFetchWithPayment(fetch, account);
 
 // Same call as any HTTP request — payment happens automatically on 402.
-const res = await fetchWithPayment('${origin || 'https://pico.link'}/api/content/<linkId>');
+const res = await fetchWithPayment('${origin || 'https://picomicropay.nl'}/api/content/<linkId>');
 const { contentUrl, title } = await res.json();`;
 
   const quickstartCurl = `# Step 1 — see the payment requirements
-curl -i ${origin || 'https://pico.link'}/api/content/<linkId>
+curl -i ${origin || 'https://picomicropay.nl'}/api/content/<linkId>
 
 # Step 2 — pay + retry (handled by any x402-aware client)
 # Manual signing is possible but you'll want x402-fetch.`;

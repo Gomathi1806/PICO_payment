@@ -193,8 +193,8 @@ export default function ForDevelopersPage() {
           <Link href="/signup" className="btn btn-primary" style={{ padding: '0.85rem 1.5rem', fontSize: '0.9rem', textDecoration: 'none' }}>
             Create agent account
           </Link>
-          <a href="mailto:developers@pico.link" className="btn btn-secondary" style={{ padding: '0.85rem 1.5rem', fontSize: '0.9rem', textDecoration: 'none' }}>
-            developers@pico.link
+          <a href="mailto:developers@picomicropay.nl" className="btn btn-secondary" style={{ padding: '0.85rem 1.5rem', fontSize: '0.9rem', textDecoration: 'none' }}>
+            developers@picomicropay.nl
           </a>
         </div>
       </section>

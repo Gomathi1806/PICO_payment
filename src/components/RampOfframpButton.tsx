@@ -20,7 +20,7 @@ const RAMP_API_KEY = process.env.NEXT_PUBLIC_RAMP_API_KEY;
  *
  * Once Ramp approves us:
  *   1. Add NEXT_PUBLIC_RAMP_API_KEY=<prod-key> to Vercel env
- *   2. Whitelist pico.link in the Ramp partner dashboard
+ *   2. Whitelist picomicropay.nl in the Ramp partner dashboard
  *   3. Redeploy. Button activates automatically.
  */
 export default function RampOfframpButton({ walletAddress, defaultAmountUSDC, onSaleCreated }: Props) {

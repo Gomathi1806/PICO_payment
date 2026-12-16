@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useAccount, useConnect, useWriteContract, useChainId } from 'wagmi';
+import { useAccount, useConfig, useConnect, useSendTransaction, useWriteContract, useChainId } from 'wagmi';
+import { base } from 'wagmi/chains';
 import { parseUnits } from 'viem';
 import { ERC20_ABI, getUSDCConfig, splitFee, PICO_TREASURY_ADDRESS } from '@/lib/constants';
 import { buyGiftCard } from '@/app/actions/giftcards';
+import { createSecret, giftScope, proofCommitment, transferWithProof } from '@/lib/payment-proof';
+import { proveWithRetry } from '@/lib/checkout';
 
 /**
  * Fan gift purchase — a fan pays the creator on-chain for N unlocks, then
@@ -26,6 +29,8 @@ export default function GiftPurchase({
   const { address, isConnected } = useAccount();
   const { connect, connectors } = useConnect();
   const { writeContractAsync } = useWriteContract();
+  const { sendTransactionAsync } = useSendTransaction();
+  const config = useConfig();
   const chainId = useChainId();
 
   const [open, setOpen] = useState(false);
@@ -52,6 +57,7 @@ export default function GiftPurchase({
     if (!address) return;
 
     setBusy(true);
+    let sent = false;
     try {
       const totalUnits = parseUnits(total, usdc.decimals);
       const { fee, creatorAmount } = splitFee(totalUnits, Number(total));
@@ -59,39 +65,36 @@ export default function GiftPurchase({
         PICO_TREASURY_ADDRESS !== '0x0000000000000000000000000000000000000000' && fee > 0n;
 
       // Creator share first — this is the tx we verify server-side.
+      const secret = createSecret();
+      const scope = giftScope(linkId);
+      const fundingTx = await sendTransactionAsync({
+        chainId: base.id,
+        to: usdc.address,
+        data: transferWithProof(
+          creatorWallet as `0x${string}`,
+          treasuryEnabled ? creatorAmount : totalUnits,
+          proofCommitment(scope, secret),
+        ),
+      });
+      sent = true;
+
+      const res = await proveWithRetry(config, { scope, txHash: fundingTx, payer: address, secret }, (proof) =>
+        buyGiftCard({ linkId, quantity: qty, fundingTx, funderAddress: address, proof }),
+      );
+
       // Pico's 5% fee follows as a best-effort second transfer.
-      let creatorTx: string;
-      if (treasuryEnabled) {
-        creatorTx = await writeContractAsync({
-          address: usdc.address,
-          abi: ERC20_ABI,
-          functionName: 'transfer',
-          args: [creatorWallet as `0x${string}`, creatorAmount],
-        });
+      if (res.success && treasuryEnabled) {
         try {
           await writeContractAsync({
+            chainId: base.id,
             address: usdc.address,
             abi: ERC20_ABI,
             functionName: 'transfer',
             args: [PICO_TREASURY_ADDRESS, fee],
           });
         } catch { /* fee best-effort — creator is already paid */ }
-      } else {
-        creatorTx = await writeContractAsync({
-          address: usdc.address,
-          abi: ERC20_ABI,
-          functionName: 'transfer',
-          args: [creatorWallet as `0x${string}`, totalUnits],
-        });
       }
 
-      const res = await buyGiftCard({
-        scopeType: 'link',
-        scopeId: linkId,
-        totalValue: total,
-        fundingTx: creatorTx,
-        funderAddress: address,
-      });
       if (res.success && res.claimUrl) {
         const full = `${window.location.origin}${res.claimUrl}`;
         setClaimUrl(full);
@@ -100,7 +103,9 @@ export default function GiftPurchase({
         setError(res.error || 'Could not create the gift.');
       }
     } catch {
-      setError('Payment was cancelled or failed.');
+      setError(sent
+        ? 'Your payment was sent but could not be confirmed. Please don’t pay again — contact us with your transaction.'
+        : 'Payment was cancelled or failed.');
     } finally {
       setBusy(false);
     }

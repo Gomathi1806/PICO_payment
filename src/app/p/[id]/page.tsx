@@ -1,19 +1,26 @@
 'use client';
 
 import React, { useState, useEffect, use } from 'react';
-import { useConnect, useWriteContract, useAccount, useReadContract, useChainId, useSwitchChain, useDisconnect, useSendCalls } from 'wagmi';
+import { useConfig, useConnect, useWriteContract, useAccount, useReadContract, useChainId, useSwitchChain, useDisconnect, useSendCalls, useSendTransaction } from 'wagmi';
+import { waitForCallsStatus } from 'wagmi/actions';
+import { base } from 'wagmi/chains';
 import { parseUnits, encodeFunctionData } from 'viem';
-import { getPicoLinkById, getCreatorWalletByLinkId, recordPayment, getUnlockedContent } from '@/app/actions/pico';
+import { getPicoLinkById, getCreatorWalletByLinkId, confirmPayment } from '@/app/actions/pico';
 import { getCreditEligibility, redeemFreeUnlock } from '@/app/actions/giftcards';
 import GiftPurchase from '@/components/GiftPurchase';
 import { isInAppBrowser, getBrowserName } from '@/lib/utils/browser';
 import { ERC20_ABI, getUSDCConfig, PICO_TREASURY_ADDRESS, splitFee } from '@/lib/constants';
+import { createSecret, proofCommitment, transferWithProof, unlockScope } from '@/lib/payment-proof';
+import { proveWithRetry, reopenPurchase, saveReceipt } from '@/lib/checkout';
 import { PicoLink } from '@/db/schema';
 import TransakWidget from '@/components/TransakWidget';
 import CoinbaseOnrampButton from '@/components/CoinbaseOnrampButton';
 import UnlockedContent from '@/components/UnlockedContent';
 import TrustStrip from '@/components/TrustStrip';
 import ArcPayButton from '@/components/ArcPayButton';
+
+const isRejection = (error: unknown) =>
+  error instanceof Error && /user rejected|denied|cancel/i.test(error.message);
 
 export default function PublicLinkPage(props: { params: Promise<{ id: string }> }) {
   const params = use(props.params);
@@ -41,6 +48,8 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
   const { disconnect } = useDisconnect();
   const { writeContractAsync } = useWriteContract();
   const { sendCallsAsync } = useSendCalls();
+  const { sendTransactionAsync } = useSendTransaction();
+  const config = useConfig();
   const chainId = useChainId();
   const { switchChain } = useSwitchChain();
 
@@ -87,6 +96,14 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
           if (walletResult.success && walletResult.walletAddress) {
             setCreatorWallet(walletResult.walletAddress);
           }
+
+          // Already bought on this device? Open it straight away.
+          const owned = await reopenPurchase(id);
+          if (owned) {
+            setUnlockedUrl(owned);
+            setIsPaid(true);
+            setStep('done');
+          }
         }
       } catch (err) {
         console.error('Error fetching Pico Link:', err);
@@ -112,7 +129,15 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
   }, [isConnected, step, isBalanceSufficient]);
 
   const executePay = async () => {
-    if (!link || !creatorWallet) return;
+    if (!link || !creatorWallet || !address) return;
+    if (chainId !== base.id) {
+      setErrorMessage('Switch to Base Mainnet to pay.');
+      setStep('idle');
+      setIsProcessing(false);
+      switchChain({ chainId: base.id });
+      return;
+    }
+    let sent = false;
     setStep('paying');
     setIsProcessing(true);
     setErrorMessage(null);
@@ -126,22 +151,26 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
       const { fee, creatorAmount } = splitFee(usdcAmount, Number(link.price));
       const treasuryEnabled = PICO_TREASURY_ADDRESS !== '0x0000000000000000000000000000000000000000' && fee > 0n;
 
-      let tx: string;
+      // Tag the creator's transfer so only this browser can claim it.
+      const secret = createSecret();
+      const scope = unlockScope(link.id);
+      const creatorCall = transferWithProof(
+        creatorWallet as `0x${string}`,
+        treasuryEnabled ? creatorAmount : usdcAmount,
+        proofCommitment(scope, secret),
+      );
+
+      let tx: string | null = null;
+      let batchId: string | null = null;
 
       if (treasuryEnabled) {
         // Batched: one FaceID, two atomic transfers (creator + Pico fee).
         // Coinbase Smart Wallet supports EIP-5792 wallet_sendCalls natively.
         try {
           const result = await sendCallsAsync({
+            chainId: base.id,
             calls: [
-              {
-                to: usdcConfig.address,
-                data: encodeFunctionData({
-                  abi: ERC20_ABI,
-                  functionName: 'transfer',
-                  args: [creatorWallet as `0x${string}`, creatorAmount],
-                }),
-              },
+              { to: usdcConfig.address, data: creatorCall },
               {
                 to: usdcConfig.address,
                 data: encodeFunctionData({
@@ -152,58 +181,55 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
               },
             ],
           });
-          tx = typeof result === 'string' ? result : (result as { id: string }).id;
+          batchId = result.id;
         } catch (batchErr) {
-          console.warn('Batched call failed, falling back to sequential transfers:', batchErr);
+          // Declining is an answer, not a reason to ask again.
+          if (isRejection(batchErr)) throw batchErr;
+          console.warn('Batched call unsupported, sending separately:', batchErr);
+        }
+      }
+
+      if (batchId) {
+        // The batch id is not a transaction hash; wait for the real one.
+        // From here on money may have moved, so never fall back to paying.
+        sent = true;
+        const status = await waitForCallsStatus(config, { id: batchId, timeout: 120_000 });
+        if (status.status === 'failure') {
+          sent = false;
+          throw new Error('The payment did not go through.');
+        }
+        tx = status.receipts?.[0]?.transactionHash ?? null;
+      } else {
+        tx = await sendTransactionAsync({ chainId: base.id, to: usdcConfig.address, data: creatorCall });
+        sent = true;
+      }
+      if (!tx) throw new Error('No transaction hash returned.');
+
+      const payer = address as string;
+      const txHash = tx;
+      saveReceipt(link.id, { txHash, payer, secret });
+
+      // The server checks the payment on Base and only then returns the content.
+      const unlocked = await proveWithRetry(config, { scope, txHash, payer, secret }, (proof) =>
+        confirmPayment({ linkId: link.id, txHash, payerAddress: payer, proof }),
+      );
+      if (!unlocked.success) throw new Error('Payment not confirmed yet.');
+
+      setIsPaid(true);
+      setStep('done');
+      if (unlocked.contentUrl) setUnlockedUrl(unlocked.contentUrl);
+
+      // Wallets without batching: Pico's fee is a separate, best-effort transfer.
+      if (treasuryEnabled && !batchId) {
+        try {
           await writeContractAsync({
-            address: usdcConfig.address,
-            abi: ERC20_ABI,
-            functionName: 'transfer',
-            args: [creatorWallet as `0x${string}`, creatorAmount],
-          });
-          tx = await writeContractAsync({
+            chainId: base.id,
             address: usdcConfig.address,
             abi: ERC20_ABI,
             functionName: 'transfer',
             args: [PICO_TREASURY_ADDRESS, fee],
           });
-        }
-      } else {
-        // No treasury configured — send full amount to creator (dev mode).
-        tx = await writeContractAsync({
-          address: usdcConfig.address,
-          abi: ERC20_ABI,
-          functionName: 'transfer',
-          args: [creatorWallet as `0x${string}`, usdcAmount],
-        });
-      }
-
-      console.log('Transaction success:', tx);
-
-      // Record the payment in our database
-      await recordPayment({
-        linkId: link.id,
-        txHash: tx,
-        payerAddress: address || 'unknown',
-        amount: link.price,
-      });
-
-      setIsPaid(true);
-      setStep('done');
-
-      // Fetch the gated content URL — only returned by the server if
-      // the payment record matches the tx hash + payer address.
-      try {
-        const unlocked = await getUnlockedContent(
-          link.id,
-          tx,
-          address || 'unknown',
-        );
-        if (unlocked.success && unlocked.contentUrl) {
-          setUnlockedUrl(unlocked.contentUrl);
-        }
-      } catch (e) {
-        console.error('Could not fetch unlocked content:', e);
+        } catch { /* the creator is paid and the content is open */ }
       }
 
       // If this checkout was opened from a publisher's embed.js paywall,
@@ -212,7 +238,7 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
       try {
         if (typeof window !== 'undefined' && window.opener && !window.opener.closed) {
           window.opener.postMessage(
-            { type: 'pico:unlock', linkId: link.id, txHash: tx },
+            { type: 'pico:unlock', linkId: link.id, txHash },
             '*'
           );
           setTimeout(() => {
@@ -226,7 +252,9 @@ export default function PublicLinkPage(props: { params: Promise<{ id: string }> 
       console.error('Payment failed:', error);
       const errorMsg = error instanceof Error ? error.message : 'Unknown error';
 
-      if (errorMsg.includes('User rejected') || errorMsg.includes('denied')) {
+      if (sent) {
+        setErrorMessage('Your payment was sent but is still being confirmed. Please don’t pay again — refresh this page in a minute to open your content.');
+      } else if (isRejection(error)) {
         setErrorMessage('Payment was cancelled. Tap the button to try again.');
       } else if (errorMsg.includes('insufficient') || errorMsg.includes('exceeds balance')) {
         setErrorMessage('Insufficient USDC balance. Please fund your wallet and try again.');

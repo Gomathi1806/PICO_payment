@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { settleCreatorPromos } from '@/app/actions/settlement';
+import { settleCreatorPromosNow } from '@/app/actions/settlement';
 
 /** Admin-only manual trigger for the creator settlement job. */
 export default function SettleNowButton() {
@@ -13,7 +13,7 @@ export default function SettleNowButton() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await settleCreatorPromos();
+      const r = await settleCreatorPromosNow();
       setOk(r.success);
       if (r.success) {
         setMsg(

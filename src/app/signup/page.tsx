@@ -124,7 +124,7 @@ export default function SignupPage() {
             </label>
             <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--card-border)', borderRadius: '12px', overflow: 'hidden' }}>
               <span style={{ padding: '1rem', color: 'var(--text-muted)', fontSize: '0.9rem', borderRight: '1px solid var(--card-border)', whiteSpace: 'nowrap' }}>
-                pico.link/
+                picomicropay.nl/
               </span>
               <input
                 type="text"
