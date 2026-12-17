@@ -3,7 +3,7 @@ import { base } from 'viem/chains';
 import { and, inArray, ne, or, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { giftCards, payments } from '@/db/schema';
-import { PICO_TREASURY_ADDRESS, USDC_MAINNET_ADDRESS, splitFee } from '@/lib/constants';
+import { FEE_CHANGED_AT, PICO_FEE_BPS, PICO_TREASURY_ADDRESS, USDC_MAINNET_ADDRESS, legacyFeeBps, splitFee } from '@/lib/constants';
 import { proofCommitment, proofMessage, transferWithProof, type PaymentProof } from '@/lib/payment-proof';
 
 // Server-only. Plain module, not 'use server': nothing here is callable
@@ -12,6 +12,8 @@ import { proofCommitment, proofMessage, transferWithProof, type PaymentProof } f
 const RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
 const TX_HASH_RE = /^0x[0-9a-f]{64}$/i;
 const SIGNATURE_MAX_AGE_S = 60n * 60n;
+// Checkout pages left open over the fee change still send the old split.
+const LEGACY_FEE_UNTIL = BigInt(FEE_CHANGED_AT.getTime() / 1000) + 48n * 60n * 60n;
 const TRANSFER_EVENT = parseAbiItem(
   'event Transfer(address indexed from, address indexed to, uint256 value)',
 );
@@ -20,11 +22,19 @@ export type VerifyResult =
   | { ok: true }
   | { ok: false; reason: 'invalid' | 'pending' | 'needs-signature' };
 
-/** What the creator must receive for `price`, after Pico's fee share. */
-export function creatorUnitsFor(price: string): bigint {
+/**
+ * The least the creator must receive for `price`, after Pico's fee share.
+ * They may receive more: the first sale has no fee. `legacyUnits` is the
+ * lower share from before the fee was cut.
+ */
+export function creatorUnitsFor(price: string): { units: bigint; legacyUnits: bigint } {
   const total = parseUnits(price, 6);
   const feeOn = PICO_TREASURY_ADDRESS !== '0x0000000000000000000000000000000000000000';
-  return feeOn ? splitFee(total, Number(price)).creatorAmount : total;
+  if (!feeOn) return { units: total, legacyUnits: total };
+  return {
+    units: splitFee(total, PICO_FEE_BPS).creatorAmount,
+    legacyUnits: splitFee(total, legacyFeeBps(Number(price))).creatorAmount,
+  };
 }
 
 /** Confirm on Base that `payer` paid `recipient`, and that the caller is the payer. */
@@ -33,11 +43,12 @@ export async function verifyUsdcPayment(args: {
   payer: string;
   recipient: string;
   units: bigint;
+  legacyUnits: bigint;
   scope: string;
   proof: PaymentProof;
 }): Promise<VerifyResult> {
-  const { txHash, payer, recipient, units, scope, proof } = args;
-  if (!TX_HASH_RE.test(txHash) || !isAddress(payer) || !isAddress(recipient) || units <= 0n) {
+  const { txHash, payer, recipient, units, legacyUnits, scope, proof } = args;
+  if (!TX_HASH_RE.test(txHash) || !isAddress(payer) || !isAddress(recipient) || units <= 0n || legacyUnits <= 0n) {
     return { ok: false, reason: 'invalid' };
   }
   if (typeof proof?.secret !== 'string' || proof.secret.length < 32) {
@@ -51,24 +62,31 @@ export async function verifyUsdcPayment(args: {
     const receipt = await client.waitForTransactionReceipt({ hash, timeout: 20_000 });
     if (receipt.status !== 'success') return { ok: false, reason: 'invalid' };
 
-    const paid = parseEventLogs({ abi: [TRANSFER_EVENT], logs: receipt.logs }).some((l) =>
+    const least = legacyUnits < units ? legacyUnits : units;
+    const received = parseEventLogs({ abi: [TRANSFER_EVENT], logs: receipt.logs }).filter((l) =>
       l.address.toLowerCase() === USDC_MAINNET_ADDRESS.toLowerCase() &&
       l.args.from.toLowerCase() === payer.toLowerCase() &&
       l.args.to.toLowerCase() === recipient.toLowerCase() &&
-      l.args.value >= units,
-    );
-    if (!paid) return { ok: false, reason: 'invalid' };
+      l.args.value >= least,
+    ).map((l) => l.args.value);
+    if (!received.length) return { ok: false, reason: 'invalid' };
+
+    const block = await client.getBlock({ blockHash: receipt.blockHash });
+    const paid = received.filter((value) => value >= units || block.timestamp < LEGACY_FEE_UNTIL);
+    if (!paid.length) return { ok: false, reason: 'invalid' };
 
     // Smart wallets nest the call inside a larger one, so look for the
     // exact transfer + commitment anywhere in the transaction input.
     const tx = await client.getTransaction({ hash });
-    const expected = transferWithProof(recipient, units, proofCommitment(scope, proof.secret));
-    if (tx.input.toLowerCase().includes(expected.slice(2).toLowerCase())) return { ok: true };
+    const commitment = proofCommitment(scope, proof.secret);
+    const input = tx.input.toLowerCase();
+    if (paid.some((value) => input.includes(transferWithProof(recipient, value, commitment).slice(2).toLowerCase()))) {
+      return { ok: true };
+    }
 
     if (!proof.signature) return { ok: false, reason: 'needs-signature' };
 
     // Recent payments only, so an old unrelated transfer can't be reused.
-    const block = await client.getBlock({ blockHash: receipt.blockHash });
     if (BigInt(Math.floor(Date.now() / 1000)) - block.timestamp > SIGNATURE_MAX_AGE_S) {
       return { ok: false, reason: 'invalid' };
     }

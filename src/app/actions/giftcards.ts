@@ -215,7 +215,7 @@ export async function buyGiftCard(data: {
       txHash: fundingTx,
       payer: funderAddress,
       recipient: creator.walletAddress,
-      units: creatorUnitsFor(totalValue),
+      ...creatorUnitsFor(totalValue),
       scope: giftScope(linkId),
       proof,
     });

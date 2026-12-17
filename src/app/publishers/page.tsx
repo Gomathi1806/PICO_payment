@@ -5,7 +5,7 @@ import RevenueCalculator from '@/components/RevenueCalculator';
 export const metadata = {
   title: 'Pico for Publishers — Per-article micropayments for newsletters and journalism',
   description:
-    'Sell single articles from 0.20 USDC. Keep 95%. Readers and AI agents pay once, and the money goes straight to your wallet.',
+    'Sell single articles from 0.20 USDC. Keep 97.5%. Readers and AI agents pay once, and the money goes straight to your wallet.',
 };
 
 const EMBED_SNIPPET = `<!-- Place where you want the paywall -->
@@ -41,7 +41,7 @@ export default function PublishersPage() {
           BUILT ON x402 · THE INTERNET&apos;S PAYMENT STANDARD
         </div>
         <h1 className="text-gradient" style={{ fontSize: '2.4rem', fontWeight: 800, lineHeight: 1.1, marginBottom: '1rem' }}>
-          Sell one article for 0.20 USDC. Keep 95%.
+          Sell one article for 0.20 USDC. Keep 97.5%.
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '1rem', maxWidth: '580px', margin: '0 auto 2rem', lineHeight: 1.5 }}>
           For newsletters, newsrooms and independent writers. Readers pay once in <b style={{ color: 'white' }}>USDC, a digital dollar</b>, with no subscription. AI agents can pay too, through <b style={{ color: 'white' }}>x402</b>, an open payment protocol.
@@ -85,7 +85,7 @@ export default function PublishersPage() {
         </div>
         <h2 style={{ fontSize: '1.4rem', marginBottom: '0.75rem' }}>We set it up with you</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '1.25rem' }}>
-          We&apos;re onboarding our first 10 publishers personally. There is no setup cost and no monthly fee: Pico takes 5% of reader sales under 10 USDC, and less above that.
+          We&apos;re onboarding our first 10 publishers personally. There is no setup cost and no monthly fee: Pico takes nothing from your first sale, then 2.5% of reader sales.
         </p>
         <ul style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.7, paddingLeft: '1.25rem', marginBottom: 0 }}>
           <li>Free 30-minute setup call</li>
@@ -102,7 +102,7 @@ export default function PublishersPage() {
           <FeatureCard
             icon="💸"
             title="Small prices work"
-            body="A $0.30 fixed card fee takes most of a $0.50 sale. Pico takes 5%."
+            body="Pico takes 2.5% with no fixed charge, so even a 0.20 USDC article pays you."
           />
           <FeatureCard
             icon="⚡"
@@ -188,20 +188,19 @@ export default function PublishersPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
             <thead>
               <tr style={{ color: 'var(--text-muted)', fontSize: '0.7rem', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                <th style={{ textAlign: 'left', padding: '0.5rem 0' }}>Platform</th>
+                <th style={{ textAlign: 'left', padding: '0.5rem 0' }}>Sale</th>
                 <th style={{ textAlign: 'right', padding: '0.5rem 0' }}>Reader pays</th>
                 <th style={{ textAlign: 'right', padding: '0.5rem 0' }}>You keep</th>
               </tr>
             </thead>
             <tbody>
-              <CompareRow plat="Gumroad (10% + $0.50)" pays="1.00" keep="0.40" />
-              <CompareRow plat="Stripe US card (2.9% + $0.30)" pays="1.00" keep="0.67" />
-              <CompareRow plat="Pico, reader sale (5%)" pays="1.00" keep="0.95" highlight />
-              <CompareRow plat="Pico, x402 sale (no fee)" pays="1.00" keep="1.00" highlight />
+              <SaleRow sale="Your first sale (no fee)" pays="1.00" keep="1.00" />
+              <SaleRow sale="Reader sale (2.5% fee)" pays="1.00" keep="0.975" />
+              <SaleRow sale="x402 sale, such as an AI agent (no fee)" pays="1.00" keep="1.00" />
             </tbody>
           </table>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.75rem', lineHeight: 1.4 }}>
-            US dollars, with 1 USDC counted as $1. Stripe&apos;s minimum charge is $0.50. Other platforms&apos; fees vary by country and can change.
+            Amounts in USDC. Cashing out to your bank may cost extra.
           </p>
         </div>
       </section>
@@ -233,7 +232,7 @@ export default function PublishersPage() {
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem', maxWidth: '480px', margin: '0 auto 1.5rem', lineHeight: 1.5 }}>
           We&apos;re hand-onboarding our first 10 publishers. Tell us about your publication and we&apos;ll help you put your first articles on sale.
         </p>
-        <a href="mailto:hello@picomicropay.nl?subject=Pico%20founding%20publisher%20%E2%80%94%20%5Byour%20publication%5D&body=Hi%2C%0A%0AI%20publish%20%5Bname%5D%20with%20%5BX%5D%20readers%2C%20mostly%20about%20%5Btopic%5D.%20My%20current%20paywall%2Fmonetisation%20is%20%5BStripe%2FPatreon%2FNone%5D.%20I%27d%20like%20to%20try%20Pico%20for%20%5Buse%20case%5D.%0A%0ASite%3A%20%5Burl%5D%0AAvailable%3A%20%5Bdates%2Ftimes%5D%0A%0AThanks!"
+        <a href="mailto:hello@picomicropay.nl?subject=Pico%20founding%20publisher%20%E2%80%94%20%5Byour%20publication%5D&body=Hi%2C%0A%0AI%20publish%20%5Bname%5D%20with%20%5BX%5D%20readers%2C%20mostly%20about%20%5Btopic%5D.%20My%20current%20paywall%2Fmonetisation%20is%20%5Bsubscription%2Fmembership%2Fnone%5D.%20I%27d%20like%20to%20try%20Pico%20for%20%5Buse%20case%5D.%0A%0ASite%3A%20%5Burl%5D%0AAvailable%3A%20%5Bdates%2Ftimes%5D%0A%0AThanks!"
            className="btn btn-primary" style={{ padding: '0.85rem 1.5rem', fontSize: '0.9rem', textDecoration: 'none' }}>
           Email us to get started
         </a>
@@ -301,12 +300,12 @@ function StepCard({ num, title, body }: { num: string; title: string; body: stri
   );
 }
 
-function CompareRow({ plat, pays, keep, highlight }: { plat: string; pays: string; keep: string; highlight?: boolean }) {
+function SaleRow({ sale, pays, keep }: { sale: string; pays: string; keep: string }) {
   return (
     <tr style={{ borderTop: '1px solid var(--card-border)' }}>
-      <td style={{ padding: '0.6rem 0', fontWeight: highlight ? 700 : 400, color: highlight ? 'var(--success)' : 'inherit' }}>{plat}</td>
+      <td style={{ padding: '0.6rem 0' }}>{sale}</td>
       <td style={{ padding: '0.6rem 0', textAlign: 'right', color: 'var(--text-muted)' }}>{pays}</td>
-      <td style={{ padding: '0.6rem 0', textAlign: 'right', fontWeight: highlight ? 700 : 600, color: highlight ? 'var(--success)' : 'inherit' }}>{keep}</td>
+      <td style={{ padding: '0.6rem 0', textAlign: 'right', fontWeight: 700, color: 'var(--success)' }}>{keep}</td>
     </tr>
   );
 }

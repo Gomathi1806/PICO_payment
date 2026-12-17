@@ -6,6 +6,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import LegalFooter from '@/components/LegalFooter';
 import { getCurrentUser } from '@/app/actions/auth';
+import { getCreatorEarnings } from '@/app/actions/pico';
 import { getWidgetStatsForOwner, type WidgetStat } from '@/app/actions/widgets';
 
 /**
@@ -25,6 +26,7 @@ export default function PublisherDashboard() {
 
   const [loading, setLoading] = useState(true);
   const [handle, setHandle] = useState<string | null>(null);
+  const [totalFees, setTotalFees] = useState(0);
   const [widgets, setWidgets] = useState<WidgetStat[]>([]);
   const [filter, setFilter] = useState<'all' | 'active' | 'dormant' | 'idle'>('all');
 
@@ -34,11 +36,13 @@ export default function PublisherDashboard() {
     if (!userId) return;
     (async () => {
       setLoading(true);
-      const [user, widgetsRes] = await Promise.all([
+      const [user, widgetsRes, earnings] = await Promise.all([
         getCurrentUser(),
         getWidgetStatsForOwner(),
+        getCreatorEarnings(),
       ]);
       if (user.success && user.user) setHandle(user.user.handle);
+      if (earnings.success) setTotalFees(earnings.totalFees);
       if (widgetsRes.success) setWidgets(widgetsRes.widgets);
       setLoading(false);
     })();
@@ -59,12 +63,12 @@ export default function PublisherDashboard() {
       views,
       conversions,
       grossRevenue: gross,
-      netRevenue: gross * 0.95,
+      netRevenue: gross - totalFees,
       activeWidgets: widgets.filter((w) => w.status === 'active').length,
       dormantWidgets: widgets.filter((w) => w.status === 'dormant').length,
       idleWidgets: widgets.filter((w) => w.status === 'idle').length,
     };
-  }, [widgets]);
+  }, [widgets, totalFees]);
 
   const filtered = filter === 'all' ? widgets : widgets.filter((w) => w.status === filter);
 
@@ -139,7 +143,7 @@ export default function PublisherDashboard() {
         <Stat label="Dormant" value={totals.dormantWidgets.toString()} sub="no views in 7+ days" tone={totals.dormantWidgets > 0 ? 'warn' : undefined} />
         <Stat label="Reader visits" value={totals.views.toLocaleString('en-GB')} sub="bots not counted" />
         <Stat label="Unlocks" value={totals.conversions.toLocaleString('en-GB')} sub={`${formatConversion(totals.conversions, totals.views)} conversion`} />
-        <Stat label="Net revenue" value={`$${totals.netRevenue.toFixed(2)}`} sub="after 5% Pico fee" tone="ok" />
+        <Stat label="Net revenue" value={`$${totals.netRevenue.toFixed(2)}`} sub="after Pico fees" tone="ok" />
       </section>
 
       {/* Dormancy banner */}

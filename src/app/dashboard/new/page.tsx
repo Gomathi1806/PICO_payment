@@ -170,7 +170,7 @@ export default function CreateNewLink() {
               />
               <span style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>$</span>
             </div>
-            <Hint>Pico fee: 5% under $10 · 4% under $50 · 3.8% under $100 · 2.8% above</Hint>
+            <Hint>Pico fee: 2.5%. No fee on your first sale.</Hint>
           </Field>
 
           {/* Description with public-teaser warning */}

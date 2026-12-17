@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { calculateFeeBps } from '@/lib/constants';
+import { PICO_FEE_BPS } from '@/lib/constants';
 
 /**
  * What single-article sales would pay at a few small purchase rates.
@@ -22,7 +22,7 @@ export default function RevenueCalculator() {
 
   const reads = visitors * articlesEach;
   const rows = useMemo(() => {
-    const keep = 1 - Number(calculateFeeBps(price)) / 10_000;
+    const keep = 1 - Number(PICO_FEE_BPS) / 10_000;
     return EXAMPLE_RATES.map((rate) => ({ rate, sales: reads * rate, net: reads * rate * price * keep }));
   }, [reads, price]);
 

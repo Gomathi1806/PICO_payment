@@ -5,7 +5,7 @@ import RevenueCalculator from '@/components/RevenueCalculator';
 export const metadata = {
   title: 'Pico for Newsrooms — Per-article payments for journalism',
   description:
-    'Sell single articles in USDC. Keep 95%. Readers pay your wallet directly, and AI agents can pay through x402.',
+    'Sell single articles in USDC. Keep 97.5%. Readers pay your wallet directly, and AI agents can pay through x402.',
 };
 
 const EMBED_SNIPPET = `<!-- One block where you want the paywall -->
@@ -102,7 +102,7 @@ export default function PrintPublishersPage() {
             maxWidth: '600px',
           }}
         >
-          Pico lets readers pay <b style={{ color: editorialInk }}>0.20 or 0.50 USDC to read one article</b>, with no subscription. USDC is a digital dollar. You keep 95% of each reader sale, paid straight to your own wallet.
+          Pico lets readers pay <b style={{ color: editorialInk }}>0.20 or 0.50 USDC to read one article</b>, with no subscription. USDC is a digital dollar. You keep all of your first sale and 97.5% of each reader sale after that, paid straight to your own wallet.
         </p>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
           <a
@@ -162,8 +162,8 @@ export default function PrintPublishersPage() {
             body="Most readers never subscribe. Some of them would still pay for the one story they came for."
           />
           <Column
-            heading="Cards cannot do 0.20."
-            body="Stripe&apos;s minimum charge is $0.50, and a $0.30 fixed fee takes most of it. Small prices need a different way to pay."
+            heading="Small prices need small fees."
+            body="Pico takes 2.5% with no fixed charge, so a 0.20 USDC article is worth selling."
           />
           <Column
             heading="Software can pay too."

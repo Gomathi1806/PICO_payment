@@ -30,7 +30,7 @@ export default function LandingPage() {
             <div>
               <div style={{ color: 'var(--accent)', fontWeight: 'bold', marginBottom: '0.5rem' }}>01. No &ldquo;Platform Tax&rdquo;</div>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                Keep 95% of your revenue at $10 and under — even less fee at higher tiers. No 30% Apple tax. No high Stripe fixed fees.
+                Pico takes 2.5% of each sale, and nothing on your first. No monthly fee and no setup cost.
               </p>
             </div>
             

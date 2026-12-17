@@ -6,6 +6,7 @@ import { cleanArticle, loadArticle, type ArticleInput, type UnlockedArticle } fr
 import { and, eq, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { currentUserId } from '@/lib/session';
+import { feesOnSales, nextSaleFeeBps } from '@/lib/fees';
 import { creatorUnitsFor, isTxSpentElsewhere, verifyUsdcPayment } from '@/lib/verify-payment';
 import { unlockScope, type PaymentProof } from '@/lib/payment-proof';
 
@@ -222,7 +223,7 @@ function stripUrls(text: string): string {
     .replace(/\bwww\.\S+/gi, '[link removed — visible after unlock]');
 }
 
-// Get the creator's wallet address for a given Pico link
+// Where a checkout pays, and the Pico fee it should split off.
 export async function getCreatorWalletByLinkId(linkId: string) {
   try {
     const link = await db.query.picoLinks.findFirst({
@@ -239,7 +240,7 @@ export async function getCreatorWalletByLinkId(linkId: string) {
       return { success: false, walletAddress: null, error: 'Creator has not connected their wallet yet' };
     }
 
-    return { success: true, walletAddress: creator.walletAddress };
+    return { success: true, walletAddress: creator.walletAddress, feeBps: await nextSaleFeeBps(creator.id) };
   } catch (error) {
     console.error('Failed to fetch creator wallet:', error);
     return { success: false, walletAddress: null, error: 'Failed to fetch creator info' };
@@ -274,7 +275,7 @@ export async function confirmPayment(data: {
       txHash,
       payer: payerAddress,
       recipient: creator.walletAddress,
-      units: creatorUnitsFor(link.price),
+      ...creatorUnitsFor(link.price),
       scope: unlockScope(linkId),
       proof,
     });
@@ -298,12 +299,14 @@ export async function confirmPayment(data: {
 export async function getCreatorEarnings() {
   try {
     const creatorId = await currentUserId();
-    if (!creatorId) return { success: false, totalEarnings: '0.00', totalSales: 0 };
+    if (!creatorId) return { success: false, totalEarnings: '0.00', totalSales: 0, totalFees: 0 };
 
-    const result = await db
+    const sales = await db
       .select({
-        total: sql<string>`COALESCE(SUM(${payments.amount}), '0.00')`,
-        count: sql<number>`COUNT(${payments.id})`,
+        creatorId: picoLinks.creatorId,
+        amount: payments.amount,
+        txHash: payments.txHash,
+        createdAt: payments.createdAt,
       })
       .from(payments)
       .innerJoin(picoLinks, eq(payments.linkId, picoLinks.id))
@@ -311,12 +314,13 @@ export async function getCreatorEarnings() {
 
     return {
       success: true,
-      totalEarnings: result[0]?.total || '0.00',
-      totalSales: result[0]?.count || 0,
+      totalEarnings: sales.reduce((sum, s) => sum + Number(s.amount), 0).toFixed(2),
+      totalSales: sales.length,
+      totalFees: feesOnSales(sales),
     };
   } catch (error) {
     console.error('Failed to fetch earnings:', error);
-    return { success: true, totalEarnings: '0.00', totalSales: 0 };
+    return { success: true, totalEarnings: '0.00', totalSales: 0, totalFees: 0 };
   }
 }
 

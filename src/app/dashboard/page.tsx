@@ -11,7 +11,7 @@ import CoinbaseOfframpButton from '@/components/CoinbaseOfframpButton';
 import GiveawayButton from '@/components/GiveawayButton';
 import LegalFooter from '@/components/LegalFooter';
 import TrustStrip from '@/components/TrustStrip';
-import { calculateFeeBps } from '@/lib/constants';
+import { PICO_FEE_BPS } from '@/lib/constants';
 import { getCurrentUser, updateWalletAddress } from '@/app/actions/auth';
 import { PicoLink } from '@/db/schema';
 
@@ -34,6 +34,7 @@ export default function CreatorDashboard() {
   const [isConnectingWallet, setIsConnectingWallet] = useState(false);
   const [totalEarnings, setTotalEarnings] = useState('0.00');
   const [totalSales, setTotalSales] = useState(0);
+  const [totalFees, setTotalFees] = useState(0);
   const [perLinkStats, setPerLinkStats] = useState<Record<string, { sales: number; earned: string }>>({});
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
   const [gbpRate, setGbpRate] = useState(0.78);
@@ -74,6 +75,7 @@ export default function CreatorDashboard() {
       if (earningsResult.success) {
         setTotalEarnings(earningsResult.totalEarnings);
         setTotalSales(earningsResult.totalSales);
+        setTotalFees(earningsResult.totalFees);
       }
       if (statsResult.success) setPerLinkStats(statsResult.stats);
       if (activityResult.success) setRecentActivity(activityResult.activity);
@@ -209,11 +211,11 @@ export default function CreatorDashboard() {
         <div className="glass" style={{ padding: '1.5rem', background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(59, 130, 246, 0.05) 100%)' }}>
           <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginBottom: '0.5rem' }}>Net Earnings</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1.1 }}>
-            ${(Number(totalEarnings) * 0.95).toFixed(2)}
+            ${(Number(totalEarnings) - totalFees).toFixed(2)}
             <span style={{ fontSize: '0.85rem', fontWeight: 400, color: 'var(--text-muted)' }}> USDC</span>
           </div>
           <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-            ≈ £{(Number(totalEarnings) * 0.95 * gbpRate).toFixed(2)} GBP
+            ≈ £{((Number(totalEarnings) - totalFees) * gbpRate).toFixed(2)} GBP
           </div>
         </div>
         <div className="glass" style={{ padding: '1.5rem' }}>
@@ -237,8 +239,8 @@ export default function CreatorDashboard() {
               <span>${Number(totalEarnings).toFixed(2)}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Pico fee (5%)</span>
-              <span style={{ color: '#f87171' }}>−${(Number(totalEarnings) * 0.05).toFixed(3)}</span>
+              <span style={{ color: 'var(--text-muted)' }}>Pico fees</span>
+              <span style={{ color: '#f87171' }}>−${totalFees.toFixed(3)}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-muted)' }}>Network gas (est.)</span>
@@ -248,7 +250,7 @@ export default function CreatorDashboard() {
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
               <span>Net to your wallet</span>
               <span style={{ color: 'var(--success)' }}>
-                ${(Number(totalEarnings) * 0.95 - 0.001 * totalSales).toFixed(3)}
+                ${(Number(totalEarnings) - totalFees - 0.001 * totalSales).toFixed(3)}
               </span>
             </div>
           </div>
@@ -273,7 +275,7 @@ export default function CreatorDashboard() {
           {items.length > 0 ? (
             items.map((item) => {
               const s = perLinkStats[item.id] || { sales: 0, earned: '0.00' };
-              const feePct = Number(calculateFeeBps(Number(item.price))) / 100;
+              const feePct = Number(PICO_FEE_BPS) / 100;
               return (
                 <div key={item.id} style={{
                   background: 'rgba(255,255,255,0.02)',

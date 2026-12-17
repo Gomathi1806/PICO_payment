@@ -18,11 +18,13 @@ import { proveWithRetry } from '@/lib/checkout';
 export default function GiftPurchase({
   linkId,
   creatorWallet,
+  feeBps,
   price,
   linkTitle,
 }: {
   linkId: string;
   creatorWallet: string | null;
+  feeBps: number;
   price: string;
   linkTitle: string;
 }) {
@@ -60,7 +62,7 @@ export default function GiftPurchase({
     let sent = false;
     try {
       const totalUnits = parseUnits(total, usdc.decimals);
-      const { fee, creatorAmount } = splitFee(totalUnits, Number(total));
+      const { fee, creatorAmount } = splitFee(totalUnits, BigInt(feeBps));
       const treasuryEnabled =
         PICO_TREASURY_ADDRESS !== '0x0000000000000000000000000000000000000000' && fee > 0n;
 
@@ -82,7 +84,7 @@ export default function GiftPurchase({
         buyGiftCard({ linkId, quantity: qty, fundingTx, funderAddress: address, proof }),
       );
 
-      // Pico's 5% fee follows as a best-effort second transfer.
+      // Pico's fee follows as a best-effort second transfer.
       if (res.success && treasuryEnabled) {
         try {
           await writeContractAsync({

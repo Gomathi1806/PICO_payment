@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { users, picoLinks, payments } from '@/db/schema';
 import { auth } from '@/auth';
 import { isAdmin } from '@/lib/roles';
+import { feesOnSales } from '@/lib/fees';
 
 /**
  * Admin-only data fetches. Every action re-checks isAdmin against the
@@ -25,7 +26,7 @@ export async function getPlatformStats() {
   if (!guard.ok) return { success: false as const };
 
   try {
-    const [userCounts, linkCount, paymentAgg] = await Promise.all([
+    const [userCounts, linkCount, sales] = await Promise.all([
       db
         .select({
           role: users.role,
@@ -36,10 +37,13 @@ export async function getPlatformStats() {
       db.select({ count: sql<number>`COUNT(*)::int` }).from(picoLinks),
       db
         .select({
-          count: sql<number>`COUNT(*)::int`,
-          total: sql<string>`COALESCE(SUM(${payments.amount}), '0.00')`,
+          creatorId: sql<string>`COALESCE(${picoLinks.creatorId}, '')`,
+          amount: payments.amount,
+          txHash: payments.txHash,
+          createdAt: payments.createdAt,
         })
-        .from(payments),
+        .from(payments)
+        .leftJoin(picoLinks, sql`${payments.linkId} = ${picoLinks.id}`),
     ]);
 
     const usersByRole: Record<string, number> = {
@@ -53,8 +57,9 @@ export async function getPlatformStats() {
         usersByRole,
         totalUsers: Object.values(usersByRole).reduce((a, b) => a + b, 0),
         totalLinks: Number(linkCount[0]?.count || 0),
-        totalPayments: Number(paymentAgg[0]?.count || 0),
-        grossVolume: paymentAgg[0]?.total || '0.00',
+        totalPayments: sales.length,
+        grossVolume: sales.reduce((sum, s) => sum + Number(s.amount), 0).toFixed(2),
+        totalFees: feesOnSales(sales),
       },
     };
   } catch (error) {

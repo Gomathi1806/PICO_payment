@@ -9,7 +9,7 @@ import { getPicoLinkById, getCreatorWalletByLinkId, confirmPayment } from '@/app
 import { getCreditEligibility, redeemFreeUnlock } from '@/app/actions/giftcards';
 import GiftPurchase from '@/components/GiftPurchase';
 import { isInAppBrowser, getBrowserName } from '@/lib/utils/browser';
-import { ERC20_ABI, getUSDCConfig, PICO_TREASURY_ADDRESS, splitFee } from '@/lib/constants';
+import { ERC20_ABI, getUSDCConfig, PICO_FEE_BPS, PICO_TREASURY_ADDRESS, splitFee } from '@/lib/constants';
 import { createSecret, proofCommitment, transferWithProof, unlockScope } from '@/lib/payment-proof';
 import { notifyPublisherPage } from '@/lib/embed-message';
 import type { UnlockedArticle } from '@/lib/article';
@@ -28,6 +28,7 @@ const isRejection = (error: unknown) =>
 export default function UnlockPage({ id }: { id: string }) {
   const [link, setLink] = useState<PicoLink | null>(null);
   const [creatorWallet, setCreatorWallet] = useState<string | null>(null);
+  const [feeBps, setFeeBps] = useState(Number(PICO_FEE_BPS));
   const [loading, setLoading] = useState(true);
   const [isPaid, setIsPaid] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -95,6 +96,7 @@ export default function UnlockPage({ id }: { id: string }) {
           // Fetch creator's wallet address
           const walletResult = await getCreatorWalletByLinkId(id);
           if (walletResult.success && walletResult.walletAddress) {
+            setFeeBps(walletResult.feeBps);
             setCreatorWallet(walletResult.walletAddress);
           }
 
@@ -149,9 +151,9 @@ export default function UnlockPage({ id }: { id: string }) {
     refetchBalance();
 
     try {
-      // Convert price to USDC base units, then split 95/5 between creator and Pico treasury.
+      // Convert price to USDC base units, then split off Pico's fee (none on a creator's first sale).
       const usdcAmount = parseUnits(link.price, usdcConfig.decimals);
-      const { fee, creatorAmount } = splitFee(usdcAmount, Number(link.price));
+      const { fee, creatorAmount } = splitFee(usdcAmount, BigInt(feeBps));
       const treasuryEnabled = PICO_TREASURY_ADDRESS !== '0x0000000000000000000000000000000000000000' && fee > 0n;
 
       // Tag the creator's transfer so only this browser can claim it.
@@ -781,6 +783,7 @@ export default function UnlockPage({ id }: { id: string }) {
                 <GiftPurchase
                   linkId={link.id}
                   creatorWallet={creatorWallet}
+                  feeBps={feeBps}
                   price={link.price}
                   linkTitle={link.title}
                 />

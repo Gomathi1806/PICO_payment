@@ -41,7 +41,7 @@ export default async function AdminDashboard() {
   const recent = recentRes.success ? recentRes.payments : [];
   const allWidgets = widgetsRes.success ? widgetsRes.widgets : [];
   const gross = Number(stats?.grossVolume ?? '0.00');
-  const piclFee = gross * 0.05;
+  const piclFee = stats?.totalFees ?? 0;
 
   // Widget health buckets — admin cares about deployment problems at
   // platform scale: dormant widgets often mean a publisher's CMS
@@ -95,7 +95,7 @@ export default async function AdminDashboard() {
         <Stat label="Developer / agent users" value={(stats?.usersByRole.agent ?? 0).toString()} sub="x402 API consumers" />
         <Stat label="Paywalled links" value={(stats?.totalLinks ?? 0).toString()} sub={`${stats?.totalPayments ?? 0} unlocks`} />
         <Stat label="Gross volume" value={`$${gross.toFixed(2)}`} sub="all-time USDC paid" tone="ok" />
-        <Stat label="Pico treasury (est)" value={`$${piclFee.toFixed(2)}`} sub="@ 5% effective fee" tone="warn" />
+        <Stat label="Pico treasury (est)" value={`$${piclFee.toFixed(2)}`} sub="2.5% of checkout sales, first sale free" tone="warn" />
       </section>
 
       {/* Widget health — cross-tenant deployment monitoring */}

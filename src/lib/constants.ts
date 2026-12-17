@@ -34,24 +34,23 @@ export const PICO_TREASURY_ADDRESS = (
   '0x0000000000000000000000000000000000000000'
 ) as `0x${string}`;
 
-// Tiered platform fee — lower % at higher price points so we stay competitive
-// with Stripe/PayPal/Patreon at every tier. See README for the full comparison.
-//   < $10   → 5.0%
-//   < $50   → 4.0%
-//   < $100  → 3.8%
-//   >= $100 → 2.8%
-export const calculateFeeBps = (priceUSD: number): bigint => {
+// Pico's fee on checkout sales: a flat 2.5%. A creator's first sale is free
+// (see nextSaleFeeBps in lib/fees), and x402 sales never carry a fee.
+export const PICO_FEE_BPS = 250n;
+
+// Until this moment the fee was tiered. Kept so receipts and earnings from
+// older sales still add up.
+export const FEE_CHANGED_AT = new Date('2026-12-17T19:30:00Z');
+export const legacyFeeBps = (priceUSD: number): bigint => {
   if (priceUSD < 10) return 500n;
   if (priceUSD < 50) return 400n;
   if (priceUSD < 100) return 380n;
   return 280n;
 };
 
-export const splitFee = (totalUnits: bigint, priceUSD: number) => {
-  const bps = calculateFeeBps(priceUSD);
+export const splitFee = (totalUnits: bigint, bps: bigint) => {
   const fee = (totalUnits * bps) / 10000n;
-  const creatorAmount = totalUnits - fee;
-  return { fee, creatorAmount, bps };
+  return { fee, creatorAmount: totalUnits - fee };
 };
 
 export const getUSDCConfig = (chainId?: number) => {
