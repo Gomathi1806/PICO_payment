@@ -8,7 +8,7 @@ export default function Image() {
   return paywallCard({
     title: 'Why the local pub closed last Tuesday',
     description: 'What one parking rule, approved in a four-minute meeting, did to a street.',
-    price: '0.50',
+    price: '0.20',
     action: 'Read the full article',
   });
 }
