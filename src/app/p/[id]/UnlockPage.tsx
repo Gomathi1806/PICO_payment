@@ -18,6 +18,7 @@ import { proveWithRetry, reopenPurchase, saveReceipt } from '@/lib/checkout';
 import { PicoLink } from '@/db/schema';
 import TransakWidget from '@/components/TransakWidget';
 import CoinbaseOnrampButton from '@/components/CoinbaseOnrampButton';
+import RampOnrampButton from '@/components/RampOnrampButton';
 import UnlockedContent from '@/components/UnlockedContent';
 import TrustStrip from '@/components/TrustStrip';
 import ArcPayButton from '@/components/ArcPayButton';
@@ -548,6 +549,21 @@ export default function UnlockPage({ id }: { id: string }) {
                   wildcard-origin state ever hits the browser. */}
               {isConnected && !isBalanceSufficient && chainId !== 84532 && showFundCard && (
                 <div style={{ marginBottom: '1.25rem' }}>
+                  <div style={{
+                    marginBottom: '0.75rem',
+                    padding: '0.65rem 0.8rem',
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid var(--card-border)',
+                    borderRadius: '10px',
+                    fontSize: '0.75rem',
+                    lineHeight: 1.5,
+                    textAlign: 'left',
+                  }}>
+                    <b style={{ color: 'white' }}>Top up once, read many articles.</b>{' '}
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      Add about 10 USDC now. What&apos;s left after this {link.price} USDC article stays in your own wallet for the next Pico article, with no new top-up. One top-up costs less in fees than many small ones.
+                    </span>
+                  </div>
                   <TransakWidget
                     mode="BUY"
                     walletAddress={address}
@@ -560,8 +576,15 @@ export default function UnlockPage({ id }: { id: string }) {
                     <CoinbaseOnrampButton
                       linkId={link.id}
                       walletAddress={address}
-                      fiatAmount={Math.max(Number(link.price), 5)}
+                      fiatAmount={Math.max(Number(link.price), 10)}
                       fiatCurrency="GBP"
+                      onClosed={() => { refetchBalance(); setAwaitingFunds(true); }}
+                    />
+                  </div>
+                  <div style={{ marginTop: '0.6rem' }}>
+                    <RampOnrampButton
+                      walletAddress={address}
+                      fiatAmount={Math.max(Number(link.price), 10)}
                       onClosed={() => { refetchBalance(); setAwaitingFunds(true); }}
                     />
                   </div>
