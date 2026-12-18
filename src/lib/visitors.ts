@@ -9,6 +9,7 @@
 // which browsers showing an embed don't do.
 export const DIRECT_VISIT = 'direct';
 export const SUBSTACK_VISIT = 'substack';
+export const LINKEDIN_VISIT = 'linkedin';
 
 export type VisitorKind = 'reader' | 'ai' | 'search' | 'tool' | 'unknown';
 export type Visitor = { kind: VisitorKind; name: string; detail?: string };
@@ -72,6 +73,7 @@ export function identifyVisitor(userAgent: string | null, referrer: string | nul
 export function visitSource(referrer: string): string {
   if (referrer === DIRECT_VISIT) return 'Opened directly';
   if (referrer === SUBSTACK_VISIT) return 'Substack card';
+  if (referrer === LINKEDIN_VISIT) return 'LinkedIn card';
   try {
     return new URL(referrer).host;
   } catch {

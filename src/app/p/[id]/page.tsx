@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { loadTeaser } from '@/lib/teaser';
 import { recordView } from '@/lib/record-view';
-import { DIRECT_VISIT, SUBSTACK_VISIT } from '@/lib/visitors';
+import { DIRECT_VISIT, LINKEDIN_VISIT, SUBSTACK_VISIT } from '@/lib/visitors';
 import UnlockPage from './UnlockPage';
 
 type Props = {
@@ -32,7 +32,9 @@ export default async function Page({ params, searchParams }: Props) {
   if (query.embed !== '1' && !isPrefetch && (await loadTeaser(id))) {
     const view = {
       linkId: id,
-      referrer: query.from === 'substack' ? SUBSTACK_VISIT : request.get('referer') ?? DIRECT_VISIT,
+      referrer: query.from === 'substack' ? SUBSTACK_VISIT
+        : query.from === 'linkedin' ? LINKEDIN_VISIT
+        : request.get('referer') ?? DIRECT_VISIT,
       userAgent: request.get('user-agent'),
     };
     after(() => recordView(view));

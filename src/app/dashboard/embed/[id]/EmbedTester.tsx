@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import SubstackCard from './SubstackCard';
+import ShareCard from './ShareCard';
 
 interface Link {
   id: string;
@@ -13,7 +13,7 @@ interface Link {
 }
 
 type Mode = 'editorial' | 'default';
-type Platform = 'html' | 'wordpress' | 'ghost' | 'substack';
+type Platform = 'html' | 'wordpress' | 'ghost' | 'substack' | 'linkedin';
 
 /**
  * The publisher-test workbench. Generates an embed snippet with the
@@ -118,10 +118,11 @@ export default function EmbedTester({ link }: { link: Link }) {
           <PlatformTab active={platform === 'wordpress'} onClick={() => setPlatform('wordpress')}>WordPress</PlatformTab>
           <PlatformTab active={platform === 'ghost'} onClick={() => setPlatform('ghost')}>Ghost</PlatformTab>
           <PlatformTab active={platform === 'substack'} onClick={() => setPlatform('substack')}>Substack</PlatformTab>
+          <PlatformTab active={platform === 'linkedin'} onClick={() => setPlatform('linkedin')}>LinkedIn</PlatformTab>
         </div>
 
-        {platform === 'substack' ? (
-          <SubstackCard linkId={link.id} title={link.title} price={link.price} origin={origin || 'https://picomicropay.nl'} />
+        {platform === 'substack' || platform === 'linkedin' ? (
+          <ShareCard key={platform} platform={platform} linkId={link.id} title={link.title} price={link.price} origin={origin || 'https://picomicropay.nl'} />
         ) : (
           <>
             <PlatformInstructions platform={platform} />
@@ -320,8 +321,8 @@ function PlatformTab({ active, onClick, children }: { active: boolean; onClick: 
   );
 }
 
-function PlatformInstructions({ platform }: { platform: Exclude<Platform, 'substack'> }) {
-  const steps: Record<Exclude<Platform, 'substack'>, string[]> = {
+function PlatformInstructions({ platform }: { platform: Exclude<Platform, 'substack' | 'linkedin'> }) {
+  const steps: Record<Exclude<Platform, 'substack' | 'linkedin'>, string[]> = {
     html: [
       'Paste the <div> wherever you want the paywall to appear (usually after the first 1–2 paragraphs).',
       'Paste the <script> tag once, anywhere on the page (the bottom of <body> is conventional).',
