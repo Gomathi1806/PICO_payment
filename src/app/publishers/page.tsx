@@ -210,11 +210,11 @@ export default function PublishersPage() {
         <h2 style={{ fontSize: '1.3rem', marginBottom: '1.25rem' }}>Questions publishers actually ask</h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <Faq q="Do my readers need a crypto wallet or an account?"
-               a="They don&#39;t need a Pico account. They do need USDC in a wallet. Pico opens a Coinbase Smart Wallet with FaceID or a fingerprint, with no seed phrase to write down. First-time buyers have to add USDC before they can pay, so today this suits readers who are comfortable with that step." />
+               a="They don&#39;t need a Pico account. They do need USDC in a wallet. Pico opens a Coinbase Smart Wallet with FaceID or a fingerprint, with no seed phrase to write down. First-time buyers add USDC first, through Coinbase Onramp in the checkout, then pay. Today this suits readers who are comfortable with that step." />
           <Faq q="What happens if Pico goes bust?"
                a="Money already paid to you is in your own wallet, so it isn&#39;t affected. Keep your own copy of your articles, as the paywall would stop working." />
           <Faq q="How fast do I get paid?"
-               a="The reader&#39;s payment goes to your wallet, usually within seconds. To get money in your bank, sell the USDC on an exchange such as Coinbase. The exchange sets its own fees and timing." />
+               a="The reader&#39;s payment goes to your wallet, usually within seconds. To get money in your bank, cash out through Coinbase Offramp from your Pico dashboard, or sell the USDC on another exchange. The exchange sets its own fees and timing." />
           <Faq q="What about chargebacks?"
                a="USDC payments can&#39;t be reversed by a card company. If you want to refund a reader, you send it yourself." />
           <Faq q="Does it work on WordPress / Ghost / Substack?"
@@ -244,6 +244,12 @@ export default function PublishersPage() {
 
       {/* Ecosystem trust strip — third-party validation of the x402 integration */}
       <section style={{ marginTop: '3rem', textAlign: 'center' }}>
+        {/* Product access after Coinbase's review, not a partnership: see TrustStrip.tsx. */}
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', maxWidth: '520px', margin: '0 auto 2rem', lineHeight: 1.6 }}>
+          ✓ Pico has been reviewed and approved by Coinbase to use <b style={{ color: 'white' }}>Coinbase Onramp &amp; Offramp</b>.
+          Readers buy USDC with Coinbase in the checkout, and you can cash out through Coinbase.
+          This is approval to use Coinbase&apos;s service, not a partnership or an endorsement.
+        </p>
         <div style={{
           fontSize: '0.65rem', color: 'var(--text-muted)',
           letterSpacing: '0.14em', textTransform: 'uppercase',
