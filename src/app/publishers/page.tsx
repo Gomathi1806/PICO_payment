@@ -274,9 +274,9 @@ export default function PublishersPage() {
       </section>
 
       <footer style={{ textAlign: 'center', marginTop: '2rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-        <p>© 2026 Pico Payments. Built on the <a href="https://www.x402.org" target="_blank" rel="noopener" style={{ color: 'var(--accent)' }}>x402 protocol</a>, Coinbase Smart Wallet &amp; Base L2.</p>
+        <p>© 2026 Pico. Built on the <a href="https://www.x402.org" target="_blank" rel="noopener" style={{ color: 'var(--accent)' }}>x402 protocol</a>, Coinbase Smart Wallet &amp; Base L2.</p>
         <p style={{ marginTop: '0.5rem' }}>
-          Cryptoasset purchases facilitated by Transak Pty Ltd (FCA #928910). Cryptoassets are high-risk, unregulated investments — you may lose all the money you invest.
+          Pico is not FCA authorised or registered. USDC is bought and sold through Coinbase or Transak Limited (FCA-registered cryptoasset firm, 928910), not from Pico. Cryptoassets are high-risk investments — you may lose all the money you put in.
         </p>
       </footer>
     </div>

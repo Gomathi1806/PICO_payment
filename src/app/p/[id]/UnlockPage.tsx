@@ -22,11 +22,21 @@ import RampOnrampButton from '@/components/RampOnrampButton';
 import UnlockedContent from '@/components/UnlockedContent';
 import TrustStrip from '@/components/TrustStrip';
 import ArcPayButton from '@/components/ArcPayButton';
+import LegalFooter from '@/components/LegalFooter';
+import { approxGbp } from '@/lib/gbp';
 
 const isRejection = (error: unknown) =>
   error instanceof Error && /user rejected|denied|cancel/i.test(error.message);
 
-export default function UnlockPage({ id }: { id: string }) {
+// Enough for many small articles, so buyers top up once.
+const TOP_UP_GBP = 10;
+// Transak rejects smaller orders.
+const TRANSAK_MIN_GBP = 15;
+// Bank transfers and first-time identity checks can take a while.
+const FUNDS_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** `gbpRate` is pounds per USDC, passed for UK visitors only. */
+export default function UnlockPage({ id, gbpRate }: { id: string; gbpRate: number | null }) {
   const [link, setLink] = useState<PicoLink | null>(null);
   const [creatorWallet, setCreatorWallet] = useState<string | null>(null);
   const [feeBps, setFeeBps] = useState(Number(PICO_FEE_BPS));
@@ -40,14 +50,14 @@ export default function UnlockPage({ id }: { id: string }) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [unlockedUrl, setUnlockedUrl] = useState<string | null>(null);
   const [unlockedArticle, setUnlockedArticle] = useState<UnlockedArticle | null>(null);
-  const [showFundCard, setShowFundCard] = useState(false);
+  const [showTransak, setShowTransak] = useState(false);
   const [freeUnlockEligible, setFreeUnlockEligible] = useState(false);
   const [redeemingFree, setRedeemingFree] = useState(false);
-  const [awaitingFunds, setAwaitingFunds] = useState(false);
+  const [funding, setFunding] = useState<'idle' | 'waiting' | 'arrived' | 'late'>('idle');
   const [arcTxHash, setArcTxHash] = useState<string | null>(null);
 
   const { address, isConnected, connector } = useAccount();
-  const { connect, connectors } = useConnect();
+  const { connectAsync, connectors } = useConnect();
   const { disconnect } = useDisconnect();
   const { writeContractAsync } = useWriteContract();
   const { sendCallsAsync } = useSendCalls();
@@ -60,7 +70,7 @@ export default function UnlockPage({ id }: { id: string }) {
   const usdcConfig = getUSDCConfig(chainId);
 
   // Read actual USDC balance of the payer
-  const { data: balance, refetch: refetchBalance } = useReadContract({
+  const { data: balance, isError: balanceFailed, refetch: refetchBalance } = useReadContract({
     address: usdcConfig.address,
     abi: ERC20_ABI,
     functionName: 'balanceOf',
@@ -72,6 +82,9 @@ export default function UnlockPage({ id }: { id: string }) {
 
   const parsedBalance = balance ? Number(balance) / 10 ** usdcConfig.decimals : 0;
   const isBalanceSufficient = link ? parsedBalance >= Number(link.price) : false;
+  const isTestnet = chainId === 84532;
+  // Only ask for money once we know the wallet is short, not while still checking.
+  const needsFunds = isConnected && balance !== undefined && !isBalanceSufficient;
 
   // Auto-disconnect any non-Coinbase connector (like MetaMask or Rabby)
   // to force the Coinbase Smart Wallet (FaceID/Passkey popup) flow.
@@ -119,20 +132,6 @@ export default function UnlockPage({ id }: { id: string }) {
     };
     fetchLink();
   }, [id]);
-
-  // Once connected after user tapped "Pay", execute transaction ONLY if balance is sufficient.
-  // Otherwise drop the user into the "add funds" state instead of opening the wallet to fail.
-  useEffect(() => {
-    if (isConnected && step === 'connecting') {
-      if (isBalanceSufficient) {
-        executePay();
-      } else {
-        setStep('idle');
-        setIsProcessing(false);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isConnected, step, isBalanceSufficient]);
 
   const executePay = async () => {
     if (!link || !creatorWallet || !address) return;
@@ -279,57 +278,55 @@ export default function UnlockPage({ id }: { id: string }) {
       return;
     }
 
+    // Stop after connecting: the page then offers either "Pay" or a top-up.
+    // Paying straight away would open a second wallet window without a tap,
+    // which phone browsers block.
     if (!isConnected) {
       setStep('connecting');
       setIsProcessing(true);
       try {
-        await connect({ connector: cbConnector });
+        await connectAsync({ connector: cbConnector });
       } catch {
-        setErrorMessage('Wallet connection was cancelled. Please try again.');
+        setErrorMessage('Your wallet was not opened. Tap the button to try again.');
+      } finally {
         setStep('idle');
         setIsProcessing(false);
       }
       return;
     }
 
-    // Block the loop: if balance is too low, route to fund flow instead of opening
-    // the wallet only for it to reject with "insufficient funds".
-    if (!isBalanceSufficient) {
-      setShowFundCard(true);
+    if (balance === undefined) {
+      await refetchBalance();
       return;
     }
+    if (!isBalanceSufficient) return;
 
     await executePay();
   };
 
-  // Single-checkout funding. When a fiat on-ramp popup closes the USDC
-  // takes a few seconds to land on Base, so we poll the balance and
-  // resume the unlock the fan already started — no second click, no
-  // manual refresh. Both halves of checkout (fiat top-up, then the
-  // content payment) complete from the fan's original "Pay".
-  //
-  // All state changes happen in the interval callback rather than the
-  // effect body: the chain is the external system we're subscribing to.
+  // After a top-up window closes, watch for the USDC to land on Base, then
+  // offer "Pay". The buyer taps it themselves: opening the wallet from a
+  // timer is blocked as a pop-up.
   useEffect(() => {
-    if (!awaitingFunds || !link) return;
+    if (funding !== 'waiting' || !link) return;
     const startedAt = Date.now();
-    const id = setInterval(async () => {
-      // Give up after 3 minutes so an abandoned purchase stops polling.
-      if (Date.now() - startedAt > 3 * 60 * 1000) {
-        setAwaitingFunds(false);
-        return;
-      }
+    const timer = setInterval(async () => {
       const { data } = await refetchBalance();
       const funded = data ? Number(data) / 10 ** usdcConfig.decimals : 0;
       if (funded >= Number(link.price)) {
-        setAwaitingFunds(false);
-        setShowFundCard(false);
-        executePay();
+        setShowTransak(false);
+        setFunding('arrived');
+      } else if (Date.now() - startedAt > FUNDS_TIMEOUT_MS) {
+        setFunding('late');
       }
     }, 5000);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [awaitingFunds, link, refetchBalance, usdcConfig.decimals]);
+    return () => clearInterval(timer);
+  }, [funding, link, refetchBalance, usdcConfig.decimals]);
+
+  const handleTopUpClosed = () => {
+    refetchBalance();
+    setFunding('waiting');
+  };
 
   const handleRefreshBalance = async () => {
     setIsRefreshing(true);
@@ -367,7 +364,7 @@ export default function UnlockPage({ id }: { id: string }) {
         return;
       }
       try {
-        await connect({ connector: cbConnector });
+        await connectAsync({ connector: cbConnector });
       } catch {
         setErrorMessage('Wallet connection was cancelled. Please try again.');
       }
@@ -393,26 +390,19 @@ export default function UnlockPage({ id }: { id: string }) {
     }
   };
 
-  // Open the funding flow: Transak on mainnet, Circle faucet on testnet.
-  const handlePreFund = () => {
-    if (chainId === 84532) {
-      window.open('https://faucet.circle.com/', '_blank');
-      return;
-    }
-    setShowFundCard(true);
-  };
-
-
   if (loading) return <div style={{ textAlign: 'center', padding: '10rem 0' }}>Loading Pico...</div>;
   if (!link) return <div style={{ textAlign: 'center', padding: '10rem 0' }}>Link not found.</div>;
+
+  const pounds = approxGbp(link.price, gbpRate);
+  const topUpGbp = Math.max(Math.ceil(Number(link.price)), TOP_UP_GBP);
+  const transakGbp = Math.max(topUpGbp, TRANSAK_MIN_GBP);
 
   const buttonLabel = () => {
     if (isProcessing && step === 'connecting') return 'Opening wallet...';
     if (isProcessing && step === 'paying') return 'Confirming payment...';
-    if (!isConnected) return `🔒 Unlock with FaceID — ${link.price} USDC`;
-    if (!isBalanceSufficient) return `💳 Add funds to pay ${link.price} USDC`;
-    if (isIAB) return `🔒 Secure One-Click Pay — ${link.price} USDC`;
-    return `✅ Pay ${link.price} USDC`;
+    if (!isConnected) return `🔒 Unlock for ${link.price} USDC`;
+    if (balance === undefined) return balanceFailed ? 'Check my balance again' : 'Checking your balance...';
+    return `✅ Pay ${link.price} USDC now`;
   };
 
   return (
@@ -420,7 +410,7 @@ export default function UnlockPage({ id }: { id: string }) {
       <header style={{ textAlign: 'center', marginBottom: '3rem', marginTop: '2rem' }}>
         <h1 className="text-gradient" style={{ fontSize: '2rem', fontWeight: 800 }}>Pico.</h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '0.25rem' }}>
-          Instant content unlocks — no account needed
+          Pay once to unlock — no Pico account needed
         </p>
       </header>
 
@@ -480,15 +470,15 @@ export default function UnlockPage({ id }: { id: string }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                 <div style={{ textAlign: 'left' }}>
                   <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>
-                    {link.price} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 400 }}>USDC</span>
+                    {pounds ?? link.price}
+                    {!pounds && <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 400 }}> USDC</span>}
                   </div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    Network: <span style={{ color: 'var(--accent)', fontWeight: 'bold' }}>{usdcConfig.name}</span>
-                    {' '}or <span style={{ color: '#c4b5fd', fontWeight: 'bold' }}>Arc</span>
+                    {pounds ? `You pay ${link.price} USDC, a digital dollar` : 'USDC is a digital dollar'}
                   </div>
                 </div>
 
-                {isConnected && (
+                {isConnected && balance !== undefined && (
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', justifyContent: 'flex-end' }}>
                       Balance: 
@@ -512,9 +502,9 @@ export default function UnlockPage({ id }: { id: string }) {
               </div>
 
               {/* Welcome voucher — Pico-funded free first unlock. Additive:
-                  appears only when eligible; the pay + Transak flows are
-                  untouched and remain available below. */}
-              {freeUnlockEligible && !showFundCard && (
+                  appears only when eligible; the pay and
+                  top-up options remain available below. */}
+              {freeUnlockEligible && (
                 <div style={{
                   marginBottom: '1.25rem',
                   padding: '1rem',
@@ -543,136 +533,104 @@ export default function UnlockPage({ id }: { id: string }) {
                 </div>
               )}
 
-              {/* Inline on-ramp: two providers side by side so fans (and the
-                  Coinbase Onramp reviewer) can pick either. Both mint the
-                  session token server-side and open a popup — no secrets or
-                  wildcard-origin state ever hits the browser. */}
-              {isConnected && !isBalanceSufficient && chainId !== 84532 && showFundCard && (
-                <div style={{ marginBottom: '1.25rem' }}>
-                  <div style={{
-                    marginBottom: '0.75rem',
-                    padding: '0.65rem 0.8rem',
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid var(--card-border)',
-                    borderRadius: '10px',
-                    fontSize: '0.75rem',
-                    lineHeight: 1.5,
-                    textAlign: 'left',
-                  }}>
-                    <b style={{ color: 'white' }}>Top up once, read many articles.</b>{' '}
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      Add about 10 USDC now. What&apos;s left after this {link.price} USDC article stays in your own wallet for the next Pico article, with no new top-up. One top-up costs less in fees than many small ones.
-                    </span>
+              {/* Top-up: one main option, the rest folded away. Every provider
+                  sends USDC straight to the buyer's own wallet. */}
+              {needsFunds && !isTestnet && (
+                <div style={{ marginBottom: '1.25rem', textAlign: 'left' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '0.4rem' }}>
+                    Add money to your wallet
                   </div>
-                  <TransakWidget
-                    mode="BUY"
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 0.9rem' }}>
+                    Your wallet has {parsedBalance.toFixed(2)} USDC and this costs {link.price}. Add about £{topUpGbp}{' '}
+                    once,
+                    and what&apos;s left stays in your own wallet for other Pico links. The provider may check your
+                    identity the first time and may charge a fee.
+                  </p>
+                  <CoinbaseOnrampButton
+                    linkId={link.id}
                     walletAddress={address}
+                    fiatAmount={topUpGbp}
                     fiatCurrency="GBP"
-                    defaultAmount={Math.max(Number(link.price), 15).toFixed(2)}
-                    onClose={() => { refetchBalance(); setAwaitingFunds(true); }}
-                    onOrderSuccess={() => { refetchBalance(); setAwaitingFunds(true); }}
+                    onClosed={handleTopUpClosed}
                   />
-                  <div style={{ marginTop: '0.6rem' }}>
-                    <CoinbaseOnrampButton
-                      linkId={link.id}
-                      walletAddress={address}
-                      fiatAmount={Math.max(Number(link.price), 10)}
-                      fiatCurrency="GBP"
-                      onClosed={() => { refetchBalance(); setAwaitingFunds(true); }}
-                    />
-                  </div>
-                  <div style={{ marginTop: '0.6rem' }}>
-                    <RampOnrampButton
-                      walletAddress={address}
-                      fiatAmount={Math.max(Number(link.price), 10)}
-                      onClosed={() => { refetchBalance(); setAwaitingFunds(true); }}
-                    />
-                  </div>
-                  {awaitingFunds && (
-                    <div style={{
-                      marginTop: '0.6rem',
-                      padding: '0.55rem 0.75rem',
-                      background: 'rgba(59,130,246,0.08)',
-                      border: '1px solid rgba(59,130,246,0.3)',
-                      borderRadius: '8px',
-                      fontSize: '0.75rem',
-                      textAlign: 'center',
+
+                  {funding === 'waiting' && (
+                    <div role="status" style={{
+                      marginTop: '0.6rem', padding: '0.65rem 0.8rem', fontSize: '0.78rem', lineHeight: 1.5,
+                      background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: '8px',
                     }}>
-                      ⏳ Waiting for your USDC to arrive — the unlock will finish automatically.
+                      ⏳ Checking for your money. If you finished paying, keep this page open and a Pay button will appear.
                     </div>
                   )}
+                  {funding === 'late' && (
+                    <div role="status" style={{
+                      marginTop: '0.6rem', padding: '0.65rem 0.8rem', fontSize: '0.78rem', lineHeight: 1.5,
+                      background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '8px',
+                    }}>
+                      Your money hasn&apos;t arrived yet. Check the order with the provider you used, then tap &quot;Check my balance&quot;.
+                    </div>
+                  )}
+
                   <button
-                    onClick={() => { setAwaitingFunds(false); setShowFundCard(false); }}
+                    type="button"
+                    onClick={handleRefreshBalance}
                     className="btn btn-secondary"
-                    style={{ width: '100%', marginTop: '0.5rem', fontSize: '0.78rem', padding: '0.5rem' }}
+                    style={{ width: '100%', marginTop: '0.6rem', padding: '0.65rem', fontSize: '0.8rem' }}
                   >
-                    ← Back
+                    {isRefreshing ? 'Checking…' : 'Check my balance'}
                   </button>
+
+                  <details style={{ marginTop: '0.75rem', fontSize: '0.78rem' }}>
+                    <summary style={{ cursor: 'pointer', color: 'var(--text-muted)' }}>Other ways to add money</summary>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '0.75rem' }}>
+                      {showTransak ? (
+                        <TransakWidget
+                          mode="BUY"
+                          walletAddress={address}
+                          fiatCurrency="GBP"
+                          defaultAmount={transakGbp.toFixed(2)}
+                          onClose={handleTopUpClosed}
+                          onOrderSuccess={handleTopUpClosed}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setShowTransak(true)}
+                          className="btn btn-secondary"
+                          style={{ width: '100%', padding: '0.75rem', fontSize: '0.82rem' }}
+                        >
+                          Bank transfer or card with Transak (from £{transakGbp})
+                        </button>
+                      )}
+                      <RampOnrampButton walletAddress={address} fiatAmount={topUpGbp} onClosed={handleTopUpClosed} />
+                      {address && (
+                        <div style={{ color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                          Already have USDC? Send it on the Base network to your wallet:
+                          <div style={{
+                            marginTop: '0.35rem', padding: '0.4rem 0.6rem', fontFamily: 'monospace', fontSize: '0.68rem',
+                            wordBreak: 'break-all', background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid var(--card-border)', borderRadius: '6px',
+                          }}>
+                            {address}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </details>
                 </div>
               )}
 
-              {/* No USDC? Guidance: fund via Transak, or buy cheaper on
-                  Coinbase.com and reuse the balance across Pico links. */}
-              {isConnected && !isBalanceSufficient && chainId !== 84532 && !showFundCard && (
-                <div style={{
-                  background: 'rgba(255,255,255,0.02)',
-                  border: '1px solid var(--card-border)',
-                  borderRadius: '12px',
-                  padding: '1rem',
-                  marginBottom: '1.25rem',
-                  textAlign: 'left',
+              {funding === 'arrived' && isBalanceSufficient && !isProcessing && (
+                <div role="status" style={{
+                  marginBottom: '1rem', padding: '0.65rem 0.8rem', fontSize: '0.82rem', color: 'var(--success)',
+                  background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: '8px',
                 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'white', marginBottom: '0.5rem' }}>
-                    💡 You need {link.price} USDC on Base
-                  </div>
-                  <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '0.75rem' }}>
-                    Buy USDC on <b style={{ color: 'white' }}>Coinbase.com</b>, then send it to your Coinbase Smart Wallet below. The leftover balance works on any future Pico link — no repeat top-ups needed.
-                  </p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <button
-                      onClick={handlePreFund}
-                      className="btn btn-primary"
-                      style={{ width: '100%', padding: '0.65rem', fontSize: '0.78rem' }}
-                    >
-                      💳 Add USDC
-                    </button>
-                    <a
-                      href="https://www.coinbase.com/price/usd-coin"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-secondary"
-                      style={{ width: '100%', padding: '0.65rem', fontSize: '0.78rem', textDecoration: 'none', textAlign: 'center' }}
-                    >
-                      🔗 Or buy cheaper on Coinbase.com →
-                    </a>
-                    <button
-                      onClick={handleRefreshBalance}
-                      className="btn btn-secondary"
-                      style={{ width: '100%', padding: '0.65rem', fontSize: '0.78rem' }}
-                    >
-                      {isRefreshing ? 'Checking…' : '🔄 I\'ve topped up — refresh balance'}
-                    </button>
-                  </div>
-                  {address && (
-                    <div style={{
-                      marginTop: '0.6rem',
-                      fontSize: '0.62rem',
-                      fontFamily: 'monospace',
-                      color: 'var(--text-muted)',
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: '6px',
-                      padding: '0.4rem 0.6rem',
-                      wordBreak: 'break-all',
-                    }}>
-                      Your wallet: {address}
-                    </div>
-                  )}
+                  Your money has arrived. Tap Pay to unlock.
                 </div>
               )}
 
               {/* Testnet faucet */}
-              {isConnected && !isBalanceSufficient && chainId === 84532 && (
+              {needsFunds && isTestnet && (
                 <div style={{ marginBottom: '1.25rem' }}>
                   <a
                     href="https://faucet.circle.com/"
@@ -758,25 +716,31 @@ export default function UnlockPage({ id }: { id: string }) {
                 </div>
               )}
 
-              {/* PRIMARY CTA — hidden while the fund widget is open */}
-              {!showFundCard && (
-              <button
+              {/* PRIMARY CTA: replaced by the top-up panel while the wallet is short */}
+              {!needsFunds && (
+                <button
                   className="btn btn-primary"
                   style={{ width: '100%', fontSize: '1rem', padding: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                  onClick={isConnected && !isBalanceSufficient ? handlePreFund : handlePayAndUnlock}
-                  disabled={isProcessing}
+                  onClick={handlePayAndUnlock}
+                  disabled={isProcessing || (isConnected && balance === undefined && !balanceFailed)}
                 >
-                  {isProcessing ? (
-                    <>
-                      <div style={{ width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid white', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }}></div>
-                      {buttonLabel()}
-                    </>
-                  ) : buttonLabel()}
+                  {isProcessing && (
+                    <div style={{ width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid white', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }}></div>
+                  )}
+                  {buttonLabel()}
                 </button>
+              )}
+              {!isConnected && (
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0.75rem 0 0' }}>
+                  <b style={{ color: 'white' }}>First time?</b>{' '}
+                  You&apos;ll open your own wallet with Face ID or a
+                  fingerprint, then add about £{topUpGbp} to it. After that, you just approve each payment.
+                </p>
               )}
 
               {/* Alternative rail: USDC on Arc via x402, browser wallet. */}
-              {!showFundCard && (
+              <details style={{ marginTop: '1rem', fontSize: '0.78rem' }}>
+                <summary style={{ cursor: 'pointer', color: 'var(--text-muted)' }}>Other ways to pay</summary>
                 <ArcPayButton
                   linkId={link.id}
                   price={link.price}
@@ -789,7 +753,7 @@ export default function UnlockPage({ id }: { id: string }) {
                     notifyPublisherPage(link.id, txHash, article);
                   }}
                 />
-              )}
+              </details>
 
               {/* Trust badges */}
               <TrustStrip variant="fan">
@@ -802,7 +766,7 @@ export default function UnlockPage({ id }: { id: string }) {
               </TrustStrip>
 
               {/* Gift to a friend — fan pays creator, friend redeems free */}
-              {!showFundCard && (
+              {!needsFunds && (
                 <GiftPurchase
                   linkId={link.id}
                   creatorWallet={creatorWallet}
@@ -815,16 +779,9 @@ export default function UnlockPage({ id }: { id: string }) {
           )}
         </div>
 
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>
-          Secured by Base &amp; Arc networks · x402 Protocol
-        </p>
       </div>
 
-      <footer style={{ textAlign: 'center', marginTop: '4rem', paddingBottom: '2rem' }}>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-          &copy; 2026 Pico Micropayments
-        </p>
-      </footer>
+      <LegalFooter variant="compact" />
     </div>
   );
 }

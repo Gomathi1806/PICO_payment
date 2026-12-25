@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { loadTeaser } from '@/lib/teaser';
 import { recordView } from '@/lib/record-view';
 import { DIRECT_VISIT, LINKEDIN_VISIT, SUBSTACK_VISIT } from '@/lib/visitors';
+import { loadGbpRate } from '@/lib/gbp';
 import UnlockPage from './UnlockPage';
 
 type Props = {
@@ -40,5 +41,7 @@ export default async function Page({ params, searchParams }: Props) {
     after(() => recordView(view));
   }
 
-  return <UnlockPage id={id} />;
+  // Vercel sets the country; pounds are only a useful guide in the UK.
+  const inUk = request.get('x-vercel-ip-country') === 'GB' || process.env.NODE_ENV === 'development';
+  return <UnlockPage id={id} gbpRate={inUk ? await loadGbpRate() : null} />;
 }

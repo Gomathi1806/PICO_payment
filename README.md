@@ -13,7 +13,7 @@ Pico settles x402 payments on **[Arc](https://arc.io) mainnet** (`eip155:5042`),
 
 ### How a payment works
 
-1. The fan opens a Pico link and clicks **⚡ Pay on Arc**. Pico connects their browser wallet (Rabby, MetaMask), adds/switches to Arc, and checks their USDC balance.
+1. The fan opens a Pico link, expands **Other ways to pay** and clicks **⚡ Pay on Arc**. Pico connects their browser wallet (Rabby, MetaMask), adds/switches to Arc, and checks their USDC balance.
 2. `GET /api/content/:id?network=arc` returns `402 Payment Required` with an `exact` payment requirement for Arc USDC, payable to the **creator's wallet**.
 3. The fan signs one EIP-3009 `transferWithAuthorization` — no gas, no approval transaction.
 4. Pico forwards it to **Circle's x402 Facilitator Service**, which verifies and settles it on Arc (final in under a second) and returns the transaction hash.

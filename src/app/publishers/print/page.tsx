@@ -388,7 +388,7 @@ export default function PrintPublishersPage() {
         }}
       >
         <p style={{ margin: 0 }}>
-          © 2026 Pico Payments. Built on the <a href="https://www.x402.org" target="_blank" rel="noopener" style={{ color: editorialInk }}>x402 protocol</a> · Settled on Base L2 · Compliant cryptoasset onramp by Transak (FCA #928910).
+          © 2026 Pico. Built on the <a href="https://www.x402.org" target="_blank" rel="noopener" style={{ color: editorialInk }}>x402 protocol</a> · Settled on Base L2 · USDC available through Transak Limited (FCA-registered cryptoasset firm, 928910).
         </p>
       </footer>
     </div>

@@ -168,7 +168,7 @@ export default function CoinbaseOnrampButton({
           ? 'Confirm in wallet…'
           : busy
             ? 'Opening Coinbase…'
-            : '🅲 Add USDC with Coinbase'}
+            : `Add ${new Intl.NumberFormat('en-GB', { style: 'currency', currency: fiatCurrency, maximumFractionDigits: 0 }).format(fiatAmount)} with Coinbase`}
       </button>
       {error && (
         <div style={{

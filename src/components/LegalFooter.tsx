@@ -2,10 +2,9 @@ import React from 'react';
 
 /**
  * Shared footer used on every entry-point page (home, signup, login,
- * dashboard). Names the regulated cryptoasset providers we route
- * through and includes the FCA-mandated risk warning so no Pico page
- * can be construed as a qualifying cryptoasset financial promotion
- * under Section 21 FSMA / PS23/6.
+ * dashboard, payment page). Names the providers that sell USDC to our
+ * users and carries a risk warning. It is not legal sign-off: the UK
+ * financial promotion rules still apply to what our pages say.
  *
  * `variant="compact"` shrinks the spacing for places where the footer
  * sits under a dense UI (the creator dashboard) rather than at the
@@ -41,7 +40,7 @@ export default function LegalFooter({ variant = 'default' }: { variant?: 'defaul
         · Settled on Base L2 · Coinbase Smart Wallet
       </p>
       <p style={{ color: 'var(--text-muted)', fontSize: '0.7rem', margin: 0, lineHeight: 1.55 }}>
-        © 2026 Pico Payments Ltd · Pico is a non-custodial software platform. Cryptoasset purchases are facilitated by Transak Pty Ltd (FCA #928910) and Ramp Network Limited (FCA #920097). Cryptoassets are high-risk, unregulated investments — you may lose all the money you invest.
+        © 2026 Pico · Pico is a non-custodial software platform and is not FCA authorised or registered. USDC is bought and sold through Coinbase or Transak Limited (FCA-registered cryptoasset firm, 928910){process.env.NEXT_PUBLIC_RAMP_API_KEY && <>, or Ramp Swaps Ltd (FCA-registered cryptoasset firm, 928783)</>}, not from Pico. Cryptoassets are high-risk investments — you may lose all the money you put in.
       </p>
     </footer>
   );

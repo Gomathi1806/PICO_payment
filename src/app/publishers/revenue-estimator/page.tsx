@@ -69,7 +69,7 @@ export default function RevenueEstimatorPage() {
 
       <footer style={{ textAlign: 'center', marginTop: '2rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
         <p>
-          Built on the <a href="https://www.x402.org" target="_blank" rel="noopener" style={{ color: 'var(--accent)' }}>x402 protocol</a> · USDC on Base L2 · Compliant cryptoasset onramp via Transak (FCA #928910).
+          Built on the <a href="https://www.x402.org" target="_blank" rel="noopener" style={{ color: 'var(--accent)' }}>x402 protocol</a> · USDC on Base L2 · USDC available through Transak Limited (FCA-registered cryptoasset firm, 928910).
         </p>
       </footer>
     </div>
